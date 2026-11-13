@@ -67,8 +67,14 @@ public:
 
 //Variables and related operations
 
+    //Check for a chain of accesses.
+    UNode chainAccess();
     //Check for a variable.
     Variable* variable(Scope* input);
+    //Check for a member variable.
+    //Member variables only push their offset to the stack,
+    //not their scope placement.
+    MemberVariable* memberVariable(Scope* input);
     //Check for the `This` keyword.
     ThisKeyword* checkForThis(Scope* input);
     //Check for an initialization with or without assignment.
@@ -79,8 +85,6 @@ public:
     ObjectClass* object();
     //Determine the size of an object.
     uint64_t allocationSize(FloridaType input);
-    //Convenient method for getting a dereference or a member access.
-    UNode dereference(Scope* input);
     //Convenient method for getting a member access.
     UNode memberAccess(Scope* input);
 

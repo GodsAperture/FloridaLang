@@ -590,7 +590,7 @@ UNode Parser::primitive(){
     }
 
     //Hail Mary attempt at finding a variable.
-    pointer = dereference(stack->currentScope);
+    pointer = memberAccess(nullptr);
 
     //If a MemberAccess is not found, then fuck it, nothing was.
     return pointer;
@@ -1110,22 +1110,60 @@ WhileLoop* Parser::WHILE(){
     return nullptr;
 }
 
+//Chain of access
+UNode Parser::chainAccess(){
+    UNode left;
+    UNode right;
+
+    left = call(stack->currentScope);
+    if(left != nullptr){
+        right = memberAccess(stack->currentScope);
+        if(right != nullptr){
+            right.joker.memberAccess->left = left;
+
+            return right;
+        }
+        return right;
+    }
+
+    left = 
+}
+
 //Variable stuff
 Variable* Parser::variable(Scope* input){
     Variable* result = nullptr;
-
-    result = findVariable(input);
-    if(result != nullptr){
-        return result;
-    }
 
     result = checkForThis(input);
     if(result != nullptr){
         return result;
     }
 
+    result = findVariable(input);
+    if(result != nullptr){
+        return result;
+    }
+
     //This isn't an error, just that a variable wasn't found.
     return nullptr;
+}
+
+MemberVariable* Parser::memberVariable(Scope* input){
+    MemberVariable* result = nullptr;
+    Variable* theVariable = findVariable(input);
+    if(theVariable == nullptr){
+        return nullptr;
+    }
+
+    //Just copy all of the traits, except for next.
+    //next is not needed.
+    result = stack->alloc<MemberVariable>();
+    result->thisToken = theVariable->thisToken;
+    result->owner = theVariable->owner;
+    result->stackBytePosition = theVariable->stackBytePosition;
+    result->value = theVariable->value;
+    result->objectType = theVariable->objectType;
+
+    return result;
 }
 
 Node* Parser::initialize(){
@@ -1182,6 +1220,7 @@ Node* Parser::initialize(){
     return nullptr;
 }
 
+//TO FIX
 UNode Parser::assignment(){
     UNode left = OR();
     UNode right;
@@ -1189,16 +1228,14 @@ UNode Parser::assignment(){
     if(left.joker.node == nullptr){
         return left;
     }
-    /*
-    TO DO, check for unacceptable left hand sides.
-    If it is unnaceptable and there is an assignment operation,
-    then generate an error and continue parsing like normal.
-    */
+
+    //TO FIX: Need to check the type of left and
+    //make sure it makes sense.
     
     if(check("=")){
         result = stack->alloc<Assignment>();
         result.joker.assignment->left = left.joker.node;
-        right = assignment();
+        right = OR();
 
         if(right.joker.node == nullptr){
             result.joker.assignment->right = MissingSubexpression();
@@ -1263,59 +1300,54 @@ ObjectClass* Parser::object(){
 
 }
 
-UNode Parser::dereference(Scope* input){
-    UNode left;
-    UNode right;
-    UNode result;
-
-    left = memberAccess(input);
-    if(left.joker.node == nullptr){
-        return left;
-    }
-
-    if(!check("->")){
-        return left;
-    }
-
-    right = dereference(input);
-    if(right.joker.node == nullptr){
-        right.joker.node = MissingSubexpression();
-    }
-
-    result = stack->alloc<Dereference>();
-    result.joker.dereference->left = left;
-    result.joker.dereference->right = right;
-
-    return result;
-}
-
 UNode Parser::memberAccess(Scope* input){
-    UNode left;
     Scope* leftScope = nullptr;
     UNode right;
     UNode result;
 
-    left = call(input);
-    //Check to see if it's a call instead of an error.
-    if(left.joker.node != nullptr){        
-        leftScope = left.joker.functionCall->function->code;
+    //If the input is a nullptr
+    //then we assume to start at the local scope.
+    //otherwise the variable is in the given scope.
+
+    //Check for an existing variable, member variable,
+    //or a function that returns a variable reference.
+    //left = getReference(input);
+
+    if(check(".")){
+        result = stack->alloc<MemberAccess>();
+
+        right = memberVariable(leftScope);
+        if(right != nullptr){
+            result.joker.memberAccess->right = right;
+
+            return result;
+        }
+
+        right = call(leftScope);
+        if(right != nullptr){
+            result.joker.memberAccess->right = right;
+
+            return result;
+        }
+
+        //TO UPDATE: Include arrays and such
+        return result;
+    }   
+
+    if(check("->")){
+        result = stack->alloc<Dereference>();
+        result.joker.memberAccess->left = left;
+
+        right = memberAccess(leftScope);
+        if(right == nullptr){
+            result.joker.memberAccess->right = MissingSubexpression();
+        }
+
+        return result;
     }
 
-    left = variable(input);
-    //Check to see if it's a variable instead of an error.
-    if(left.joker.node != nullptr){
-        leftScope = left.joker.variable->owner;
-    }
-
-    if(!check(".")){
-        return left;
-    }
-    result = stack->alloc<MemberAccess>();
-    result.joker.memberAccess->left = left;
-
-    result.joker.memberAccess->right = memberAccess(leftScope).joker.node;
-
-    return result;
+    //This is not an error, the chain is complete.
+    return left;
 }
 
 
