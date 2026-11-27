@@ -1,13 +1,6 @@
 float8 x = 3.14;
 float8 y = 2.718;
 
-float8 fun(float8 u, float8 v){
-
-    if(u > 0){
-        u = u - 2.0;
-    } else {
-        v = v + 2.0;
-    }
-
-    return u * v;
+float8 fun(){
+    return x^2 + 2*x + 3;
 }

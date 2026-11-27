@@ -355,6 +355,10 @@ int64_t allocationSize(FloridaType input){
         }
     }
 
+    void Scope::Linker(Scope* input){
+        body->Linker(this);
+    }
+
     void Scope::FLVMCodeGen(Instructions* inInstructions){
         types result;
 
@@ -515,14 +519,14 @@ int64_t allocationSize(FloridaType input){
 
 
 
-//Primitive
-    Primitive::Primitive(){
-        //The type will be determined after a Primitive is created.
+//Literal
+    Literal::Literal(){
+        //The type will be determined after a Literal is created.
         value.object = nullptr;
-        nodeType = NodeType::NTPrimitive;
+        nodeType = NodeType::NTLiteral;
     }
 
-    void Primitive::CodePrint(std::string inLeft, std::string inRight){
+    void Literal::CodePrint(std::string inLeft, std::string inRight){
         switch(type){
             case ufixed1:
                 std::cout << std::to_string(value.ufixed1[0]);
@@ -567,7 +571,7 @@ int64_t allocationSize(FloridaType input){
         }
     }
 
-    std::string Primitive::ToString(std::string inLeft, std::string inRight){
+    std::string Literal::ToString(std::string inLeft, std::string inRight){
         switch(type){
             case ufixed1:
                 return std::to_string(value.ufixed1[0]);
@@ -613,7 +617,11 @@ int64_t allocationSize(FloridaType input){
         }
     }
 
-    void Primitive::FLVMCodeGen(Instructions* inInstructions){
+    void Literal::Linker(Scope* input){
+        //Do nothing
+    }
+
+    void Literal::FLVMCodeGen(Instructions* inInstructions){
         types result;
         //Generate a push instruction.
         result.operation[0] = Operation::IPush;
@@ -645,10 +653,21 @@ int64_t allocationSize(FloridaType input){
 
     std::string Body::ToString(std::string inLeft, std::string inRight){
         if(next != nullptr){
-            return current.ToString(inLeft, inRight) + next->ToString(inLeft, inRight);
+            if(current.nodeType == next->current.nodeType){
+                return current.ToString(inLeft, inRight) + "\n" + next->ToString(inLeft, inRight);
+            } else {
+                return current.ToString(inLeft, inRight) + "\n\n" + next->ToString(inLeft, inRight);
+            }
         } else {
             return current.ToString(inLeft, inRight);
         }   
+    }
+
+    void Body::Linker(Scope* input){
+        current.Linker(input);
+        if(next != nullptr){
+            next->Linker(input);
+        }
     }
 
     void Body::FLVMCodeGen(Instructions* inInstructions){
@@ -677,6 +696,21 @@ int64_t allocationSize(FloridaType input){
 
     std::string Variable::ToString(std::string inLeft, std::string inRight){
         return std::string(thisToken.name);
+    }
+
+    void Variable::Linker(Scope* input){
+        Scope* currentScope = input;
+        Variable* currentVariable = input->getVariable(thisToken.name);
+
+        if(currentVariable != nullptr){
+            owner = currentVariable->owner;
+            stackBytePosition = currentVariable->stackBytePosition;
+            value = currentVariable->value;
+
+            objectType = currentVariable->objectType;
+        } else {
+            //Error, unlinkable variable found.
+        }
     }
 
     void Variable::FLVMCodeGen(Instructions* inInstructions){
@@ -723,6 +757,20 @@ int64_t allocationSize(FloridaType input){
         return thisToken.getName();
     }
 
+    void MemberVariable::Linker(Scope* input){
+        Scope* currentScope = input;
+        Variable* currentVariable = input->getVariable(thisToken.name);
+
+        if(currentVariable != nullptr){
+            owner = currentVariable->owner;
+            stackBytePosition = currentVariable->stackBytePosition;
+            value = currentVariable->value;
+            objectType = currentVariable->objectType;
+        } else {
+            //Error, unlinkable variable found.
+        }
+    }
+
     void MemberVariable::FLVMCodeGen(Instructions* inInstructions){
         
     }
@@ -760,6 +808,10 @@ int64_t allocationSize(FloridaType input){
 
     std::string ThisKeyword::ToString(std::string inLeft, std::string inRight){
         return "this";
+    }
+
+    void ThisKeyword::Linker(Scope* input){
+        owner = input;
     }
 
     //TO DO
@@ -813,6 +865,10 @@ int64_t allocationSize(FloridaType input){
                 return inLeft + typeString(thisVariable->thisToken.type) + " " + thisVariable->thisToken.getName() + inRight;
             }
         }
+    }
+
+    void Initialize::Linker(Scope* input){
+        //Do nothing
     }
 
     void Initialize::FLVMCodeGen(Instructions* inInstructions){
@@ -1058,19 +1114,25 @@ int64_t allocationSize(FloridaType input){
 
     void Parentheses::CodePrint(std::string inLeft, std::string inRight){
         std::cout << "(";
-        subexpression->CodePrint(inLeft, inRight);
+        subexpression.CodePrint(inLeft, inRight);
         std::cout << ")";
     }
 
     std::string Parentheses::ToString(std::string inLeft, std::string inRight){
-        return "(" + subexpression->ToString(inLeft, inRight) + ")";
+        return "(" + subexpression.ToString(inLeft, inRight) + ")";
     }
 
     void Parentheses::FLVMCodeGen(Instructions* inInstructions){
         //Generate the code for the subexpression.
-        subexpression->FLVMCodeGen(inInstructions);
+        subexpression.FLVMCodeGen(inInstructions);
     }
 
+
+
+//Brackets []
+    Brackets::Brackets(){
+        nodeType = NodeType::NTBrackets;
+    }
 
 
 //Negative -
@@ -1094,6 +1156,26 @@ int64_t allocationSize(FloridaType input){
         //Push back the instruction for -
         result.operation[0] = Operation::INegate;
         inInstructions->push(result);
+    }
+
+
+
+//Exponent ^
+    Exponent::Exponent(){
+        nodeType = NodeType::NTExponent;
+    }
+
+    void Exponent::CodePrint(std::string inLeft, std::string inRight){
+        std::cout << ToString(inLeft, inRight);
+    }
+
+    std::string Exponent::ToString(std::string inLeft, std::string inRight){
+        return left.ToString(inLeft, inRight) + "^" + right.ToString(inLeft, inRight);
+    }
+
+    //TO DO
+    void Exponent::FLVMCodeGen(Instructions* inInstructions){
+        
     }
 
 
@@ -1656,11 +1738,17 @@ int64_t allocationSize(FloridaType input){
     }
 
     std::string Function::ToString(std::string inLeft, std::string inRight){
-        return inLeft + typeString(type) + " " + std::string(name) + "(" +
-        allArguments->ToString(inLeft, inRight) +
-        "){\n" +
-        code->ToString("  " + inLeft, ";") +
-        "\n" + inLeft + "}\n";
+        std::string result = inLeft;
+        result += typeString(type);
+        result += " " + std::string(name) + "(";
+        if(allArguments != nullptr){
+            result += allArguments->ToString(inLeft, inRight);
+        }
+        result += "){\n";
+        result += code->ToString("  " + inLeft, ";");
+        result += "\n" + inLeft + "}\n";
+
+        return result;
     }
 
     void Function::FLVMCodeGen(Instructions* inInstructions){
@@ -2023,6 +2111,8 @@ int64_t allocationSize(FloridaType input){
                 return "[R: " + std::to_string(row) + ", C: " + std::to_string(column) + "]\n\tMissing right bracket: " + body.ToString("", "") + "\"]\"\n";
             case PError::PMissingSemicolon:
                 return "[R: " + std::to_string(row) + ", C: " + std::to_string(column) + "]\n\tMissing semicolon: " + body.ToString("", "") + "\";\"\n";
+            case PError::PMissingBar:
+                return "[R: " + std::to_string(row) + ", C: " + std::to_string(column) + "]\n\tMissing bar: " + body.ToString("", "") + "\"|\"\n";
         }
 
         return "";

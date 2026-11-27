@@ -157,6 +157,17 @@ bool Parser::check(std::string inString){
     return false;
 }
 
+bool Parser::checkAND(std::initializer_list<std::string> input){
+    std::vector<std::string> theList = input;
+    bool result = true;
+
+    for(size_t i = 0; i < theList.size(); i++){
+        result = result & check(theList[i]);
+    }
+
+    return result;
+}
+
 bool Parser::checkType(FloridaType input){
     if(iter >= given.size()){
         return false;
@@ -358,265 +369,342 @@ Error* Parser::MissingSemicolon(){
     return result;
 }
 
+Error* Parser::MissingBar(){
+    Error* result = stack->alloc<Error>();
+
+    result->type = FloridaType::TError;
+    result->errorType = PError::PMissingBar;
+    result->row = given[iter - 1].row;
+    result->column = given[iter - 1].column;
+    result->placeHolder = "\"|\"";
+
+    unboundErrors.push_back(result);
+    errorStack.push_back(result);
+    return result;
+}
+
 
 
 //Mathy stuff
 UNode Parser::add(){
     UNode left;
-    UNode right;
     UNode result;
 
-    left = subtract();
-    if(left.joker.node == nullptr){
+    result = subtract();
+    if(result.joker.node == nullptr){
         return result;
     }
 
-    //Failing here is not an error.
-    if(!check("+")){
-        return left;
+    //Continually check for any additions.
+    while(check("+")){
+        left = result;
+
+        result = stack->alloc<Addition>();
+        result.joker.addition->left = left;
+
+        result.joker.addition->right = subtract();
+        if(result.joker.addition->right == nullptr){
+            result.joker.addition->right = MissingSubexpression();
+            return result;
+        }
+
+        result.joker.addition->type = returnType(result.joker.addition->left.type, result.joker.addition->right.type);
     }
-
-    result = stack->alloc<Addition>();
-    result.joker.addition->left = left;
-
-    right = add();
-    if(right.joker.node == nullptr){
-        result.joker.addition->right = MissingSubexpression();
-        return result;
-    }
-
-    result.joker.addition->right = right;
-    result.joker.addition->type = returnType(left.joker.addition->type, right.joker.addition->type);
 
     return result;
 }
 
 UNode Parser::subtract(){
     UNode left;
-    UNode right;
     UNode result;
 
-    left = multiply();
-    if(left.joker.node == nullptr){
+    result = multiply();
+    if(result.joker.node == nullptr){
         return result;
     }
 
-    //Failing here is not an error.
-    if(!check("-")){
-        return left;
+    //Continually check for any subtractions.
+    while(check("-")){
+        left = result;
+
+        result = stack->alloc<Subtraction>();
+        result.joker.subtraction->left = left;
+
+        result.joker.subtraction->right = multiply();
+        if(result.joker.subtraction->right == nullptr){
+            result.joker.subtraction->right = MissingSubexpression();
+            return result;
+        }
+
+        result.joker.subtraction->type = returnType(result.joker.subtraction->left.type, result.joker.subtraction->right.type);
     }
-
-    result = stack->alloc<Subtraction>();
-    result.joker.subtraction->left = left;
-
-    right = subtract();
-    if(right.joker.node == nullptr){
-        result.joker.subtraction->right = MissingSubexpression();
-        return result;
-    }
-
-    result.joker.subtraction->right = right;
-    result.joker.subtraction->type = returnType(left.joker.subtraction->type, right.joker.subtraction->type);
 
     return result;
 }
 
 UNode Parser::multiply(){
     UNode left;
-    UNode right;
     UNode result;
 
-    left = divide();
-    if(left.joker.node == nullptr){
+    result = divide();
+    if(result.joker.node == nullptr){
         return result;
     }
 
-    //Failing here is not an error.
-    if(!check("*")){
-        return left;
+    //Continually check for any multiplications.
+    while(check("*")){
+        left = result;
+
+        result = stack->alloc<Multiplication>();
+        result.joker.multiplication->left = left;
+
+        result.joker.multiplication->right = divide();
+        if(result.joker.multiplication->right == nullptr){
+            result.joker.multiplication->right = MissingSubexpression();
+            return result;
+        }
+
+        result.joker.multiplication->type = returnType(result.joker.multiplication->left.type, result.joker.multiplication->right.type);
     }
-
-    result = stack->alloc<Multiplication>();
-    result.joker.multiplication->left = left;
-
-    right = multiply();
-    if(right.joker.node == nullptr){
-        result.joker.multiplication->right = MissingSubexpression();
-        return result;
-    }
-
-    result.joker.multiplication->right = right;
-    result.joker.multiplication->type = returnType(left.joker.multiplication->type, right.joker.multiplication->type);
 
     return result;
 }
 
 UNode Parser::divide(){
     UNode left;
-    UNode right;
     UNode result;
 
-    left = primitive();
-    if(left == nullptr){
-        return result;
+    result = divideSubexpression();
+    if(result.joker.node == nullptr){
+        return result;  
     }
 
-    //Failing here is not an error.
-    if(!check("/")){
-        return left;
+    //Continually check for any quotients.
+    while(check("/")){
+        left = result;
+
+        result = stack->alloc<Division>();
+        result.joker.division->left = left;
+
+        result.joker.division->right = divideSubexpression();
+        if(result.joker.division->right == nullptr){
+            result.joker.division->right = MissingSubexpression();
+            return result;
+        }
+
+        result.joker.division->type = returnType(result.joker.division->left.type, result.joker.division->right.type);
     }
-
-    result = stack->alloc<Division>();
-    result.joker.division->left = left;
-
-    right = divide();
-    if(right == nullptr){
-        result.joker.division->right = MissingSubexpression();
-        return result;
-    }
-
-    result.joker.division->right = right;
-    result.joker.division->type = returnType(left.joker.division->type, right.joker.division->type);
 
     return result;
 }
 
-UNode Parser::primitive(){
-    UNode pointer;
-    UNode number;
+UNode Parser::divideSubexpression(){
+    UNode result;
 
+    result = negative();
+    if(result != nullptr){
+        return result;
+    }
+
+    result = exponent();
+    if(result != nullptr){
+        return result;
+    }
+
+    return result;
+}
+
+Negative* Parser::negative(){
     if(check("-")){
-        UNode expression;
-        expression = stack->alloc<Negative>();
-        expression.joker.negative->right = multiply();
+        Negative* result = stack->alloc<Negative>();
+        result->right = exponent();
 
-        return expression;
-    }
-    pointer = parentheses();
-    if(pointer.joker.node != nullptr){
-        return pointer;
+        return result;
     }
 
+    return nullptr;
+}
 
+UNode Parser::exponent(){
+    UNode result;
+    UNode left;
+
+    left = exponentLeftSubexpression();
+    if(left == nullptr){
+        return result;
+    }
+
+    if(!check("^")){
+        return left;
+    }
+
+    result = stack->alloc<Exponent>();
+    result.joker.exponent->left = left;
+
+    result.joker.exponent->right = exponentRightSubexpression();
+    if(result.joker.exponent->right == nullptr){
+        result.joker.exponent->right = MissingSubexpression();
+    }
+
+    return result;
+
+}
+
+UNode Parser::exponentLeftSubexpression(){
+    UNode result;
+
+    result = parentheses();
+    if(result != nullptr){
+        return result;
+    }
+
+    result = chainAccess();
+    if(result != nullptr){
+        return result;
+    }
+
+    result = literal();
+    if(result != nullptr){
+        return result;
+    }
+
+    return result;
+}
+
+UNode Parser::exponentRightSubexpression(){
+    UNode result;
+
+    result = negative();
+    if(result != nullptr){
+        return result;
+    }
+
+    result = exponent();
+    if(result != nullptr){
+        return result;
+    }
+
+    return result;
+}
+
+Literal* Parser::literal(){
+    Literal* result = nullptr;
 
     //Check for numbers.
     if(checkType(FloridaType::ufixed8)){
-        number = stack->alloc<Primitive>();
-        number.joker.primitive->value.ufixed8 = std::stoull(given[iter - 1].getName());
-        number.joker.primitive->type = FloridaType::ufixed8;
+        result = stack->alloc<Literal>();
+        result->value.ufixed8 = std::stoull(given[iter - 1].getName());
+        result->type = FloridaType::ufixed8;
 
-        return number;
+        return result;
     }
     if(checkType(FloridaType::ufixed4)){
-        number = stack->alloc<Primitive>();
-        number.joker.primitive->value.ufixed4[0] = std::stoul(given[iter - 1].getName());
-        number.joker.primitive->type = FloridaType::ufixed4;
+        result = stack->alloc<Literal>();
+        result->value.ufixed4[0] = std::stoul(given[iter - 1].getName());
+        result->type = FloridaType::ufixed4;
 
-        return number;
+        return result;
     }
     if(checkType(FloridaType::ufixed2)){
-        number = stack->alloc<Primitive>();
-        number.joker.primitive->value.ufixed2[0] = std::stoul(given[iter - 1].getName());
-        number.joker.primitive->type = FloridaType::ufixed2;
+        result = stack->alloc<Literal>();
+        result->value.ufixed2[0] = std::stoul(given[iter - 1].getName());
+        result->type = FloridaType::ufixed2;
 
-        return number;
+        return result;
     }
     if(checkType(FloridaType::ufixed1)){
-        number = stack->alloc<Primitive>();
-        number.joker.primitive->value.ufixed1[0] = std::stoul(given[iter - 1].getName());
-        number.joker.primitive->type = FloridaType::ufixed1;
+        result = stack->alloc<Literal>();
+        result->value.ufixed1[0] = std::stoul(given[iter - 1].getName());
+        result->type = FloridaType::ufixed1;
 
-        return number;
+        return result;
     }
     if(checkType(FloridaType::fixed8)){
-        number = stack->alloc<Primitive>();
-        number.joker.primitive->value.fixed8 = std::stoll(given[iter - 1].getName());
-        number.joker.primitive->type = FloridaType::fixed8;
+        result = stack->alloc<Literal>();
+        result->value.fixed8 = std::stoll(given[iter - 1].getName());
+        result->type = FloridaType::fixed8;
 
-        return number;
+        return result;
     }
     if(checkType(FloridaType::fixed4)){
-        number = stack->alloc<Primitive>();
-        number.joker.primitive->value.fixed4[0] = std::stol(given[iter - 1].getName());
-        number.joker.primitive->type = FloridaType::fixed4;
+        result = stack->alloc<Literal>();
+        result->value.fixed4[0] = std::stol(given[iter - 1].getName());
+        result->type = FloridaType::fixed4;
 
-       return number;
+       return result;
     }
     if(checkType(FloridaType::fixed2)){
-        number = stack->alloc<Primitive>();
-        number.joker.primitive->value.fixed2[0] = std::stol(given[iter - 1].getName());
-        number.joker.primitive->type = FloridaType::fixed2;
+        result = stack->alloc<Literal>();
+        result->value.fixed2[0] = std::stol(given[iter - 1].getName());
+        result->type = FloridaType::fixed2;
 
-        return number;
+        return result;
     }
     if(checkType(FloridaType::fixed1)){
-        number = stack->alloc<Primitive>();
-        number.joker.primitive->value.fixed1[0] = std::stol(given[iter - 1].getName());
-        number.joker.primitive->type = FloridaType::fixed1;
+        result = stack->alloc<Literal>();
+        result->value.fixed1[0] = std::stol(given[iter - 1].getName());
+        result->type = FloridaType::fixed1;
 
-        return number;
+        return result;
     }
     if(checkType(FloridaType::float8)){
-        number = stack->alloc<Primitive>();
-        number.joker.primitive->value.float8 = std::stod(given[iter - 1].getName());
-        number.joker.primitive->type = FloridaType::float8;
+        result = stack->alloc<Literal>();
+        result->value.float8 = std::stod(given[iter - 1].getName());
+        result->type = FloridaType::float8;
 
-        return number;
+        return result;
     }
     if(checkType(FloridaType::float4)){
-        number = stack->alloc<Primitive>();
-        number.joker.primitive->value.float4[0] = std::stof(given[iter - 1].getName());
-        number.joker.primitive->type = FloridaType::float4;
+        result = stack->alloc<Literal>();
+        result->value.float4[0] = std::stof(given[iter - 1].getName());
+        result->type = FloridaType::float4;
 
-        return number;
+        return result;
     }
 
 
     
     //Check for booleans.
     if(checkType(FloridaType::Bool)){
-        pointer = stack->alloc<Primitive>();
+        result = stack->alloc<Literal>();
         if(given[iter - 1].getName() == "true"){
-            pointer.joker.primitive->value.boolean[0] = true;
-            pointer.joker.primitive->type = FloridaType::Bool;
+            result->value.boolean[0] = true;
+            result->type = FloridaType::Bool;
 
-            return pointer;
+            return result;
         } else {
-            pointer.joker.primitive->value.boolean[0] = false;
-            pointer.joker.primitive->type = FloridaType::Bool;
+            result->value.boolean[0] = false;
+            result->type = FloridaType::Bool;
             
-            return pointer;
+            return result;
         }
     }
 
-    //Hail Mary attempt at finding a variable.
-    pointer = memberAccess(nullptr);
-
-    //If a MemberAccess is not found, then fuck it, nothing was.
-    return pointer;
+    return nullptr;
 }
 
-Parentheses* Parser::mandatoryParentheses(){
-    Parentheses* result = stack->alloc<Parentheses>();
-    if(check("(")){
-        result->subexpression = arguments();
+AbsoluteValue* Parser::absoluteValue(){
+    if(check("|")){
+        AbsoluteValue* result;
+        UNode subexpression;
 
-        if(check(")")){
-            return result;
-        } else {
-            result->MissingRP = MissingRParentheses();
-            return result;
+        subexpression = returnableExpressions();
+        //This is to catch the second bar because |x| looks like
+        //the absolute value of x next to another starting absolute value.
+        if(subexpression == nullptr){
+            iter--;
+            return nullptr;
         }
-    } else {
-        result->MissingLP = MissingLParentheses();
-        result->subexpression = arguments();
+        result = stack->alloc<AbsoluteValue>();
+        result->subexpression = subexpression;
 
-        if(!check(")")){
-            result->MissingRP = MissingRParentheses();
+        if(!check("|")){
+            result->MissingRB = MissingBar();
         }
 
         return result;
-    }
+    } 
+    return nullptr;
 }
 
 Parentheses* Parser::parentheses(){
@@ -624,7 +712,11 @@ Parentheses* Parser::parentheses(){
     if(check("(")){
         result = stack->alloc<Parentheses>();
 
-        result->subexpression = arguments();
+        result->subexpression = OR();
+
+        if(result->subexpression == nullptr){
+            result->subexpression = MissingSubexpression();
+        }
 
         if(check(")")){
             return result;
@@ -632,6 +724,60 @@ Parentheses* Parser::parentheses(){
             result->MissingRP = MissingRParentheses();
             return result;
         }
+    }
+
+    return nullptr;
+}
+
+Parentheses* Parser::parenthesesArguments(){
+    Parentheses* result = nullptr;
+    if(check("(")){
+        result = stack->alloc<Parentheses>();
+
+        result->subexpression = arguments(false);
+
+        if(result->subexpression == nullptr){
+            result->subexpression = MissingSubexpression();
+        }
+
+        if(check(")")){
+            return result;
+        } else {
+            result->MissingRP = MissingRParentheses();
+            return result;
+        }
+    }
+
+    return nullptr;
+}
+
+Brackets* Parser::brackets(){
+    Brackets* result = nullptr;
+    if(check("[")){
+        result = stack->alloc<Brackets>();
+        result->subexpression = OR();
+
+        if(!check("]")){
+            result->MissingRB = MissingRBracket();
+        }
+
+        return result;
+    }
+
+    return nullptr;
+}
+
+Brackets* Parser::bracketsArguments(){
+    Brackets* result = nullptr;
+    if(check("[")){
+        result = stack->alloc<Brackets>();
+        result->subexpression = arguments(false);
+
+        if(!check("]")){
+            result->MissingRB = MissingRBracket();
+        }
+
+        return result;
     }
 
     return nullptr;
@@ -1110,23 +1256,23 @@ WhileLoop* Parser::WHILE(){
     return nullptr;
 }
 
+
+
 //Chain of access
 UNode Parser::chainAccess(){
     UNode left;
     UNode right;
+    UNode result;
 
-    left = call(stack->currentScope);
-    if(left != nullptr){
-        right = memberAccess(stack->currentScope);
-        if(right != nullptr){
-            right.joker.memberAccess->left = left;
-
-            return right;
-        }
-        return right;
+    left = variableVariant(stack->currentScope);
+    if(left == nullptr){
+        return left;
     }
 
-    left = 
+    //Check for any sort of member access.
+    right = memberAccess(stack->currentScope);
+
+    return left;
 }
 
 //Variable stuff
@@ -1147,6 +1293,34 @@ Variable* Parser::variable(Scope* input){
     return nullptr;
 }
 
+//TO DO
+UNode Parser::variableVariant(Scope* input){
+    Variable* left;
+    UNode right;
+
+    //Check for a variable.
+    left = findVariable(stack->currentScope);
+    if(left == nullptr){
+        return right;
+    }
+
+    //Check for v(...)
+    right = functionArguments();
+    if(right != nullptr){
+        right.joker.functionCall->name = left;
+        return right;
+    }
+
+    //Check for v[...]
+    right = bracketsArguments();
+    if(right != nullptr){
+        right.joker.index->name = left;
+    }
+
+    right = left;
+    return right;
+}
+
 MemberVariable* Parser::memberVariable(Scope* input){
     MemberVariable* result = nullptr;
     Variable* theVariable = findVariable(input);
@@ -1165,6 +1339,14 @@ MemberVariable* Parser::memberVariable(Scope* input){
 
     return result;
 }
+
+UNode Parser::memberVariableVariant(Scope* input){
+    UNode result;
+
+    result = 
+}
+
+
 
 Node* Parser::initialize(){
     if(!hasTokens(3)){
@@ -1336,7 +1518,6 @@ UNode Parser::memberAccess(Scope* input){
 
     if(check("->")){
         result = stack->alloc<Dereference>();
-        result.joker.memberAccess->left = left;
 
         right = memberAccess(leftScope);
         if(right == nullptr){
@@ -1347,7 +1528,7 @@ UNode Parser::memberAccess(Scope* input){
     }
 
     //This is not an error, the chain is complete.
-    return left;
+    return result;
 }
 
 
@@ -1453,31 +1634,70 @@ Arguments* Parser::initializeArguments(){
     return nullptr;
 }
 
-Arguments* Parser::arguments(){
+Arguments* Parser::arguments(bool hasComma){
     UNode code;
     Arguments* result = nullptr;
+    Arguments* next = nullptr;
 
     //Check for any sort  of subexpression.
     code = returnableExpressions();
     //If there is no code, then there is no argument.
-    if(code == nullptr){
-        return nullptr;
-    }
-
-    result = stack->alloc<Arguments>();
-    result->current = code;
-
-    //If there is a comma, then there is another argument.
-    if(check(",")){
-        result->next = arguments();
-        //If there isn't a subexpression,
-        //then place an error and continue checking.
-        if(result->next->current == nullptr){
-            result->next->current = MissingSubexpression();
+    if(hasComma){
+        result = stack->alloc<Arguments>();
+        //If there was a comma before, then it *requires* an argument.
+        if(code == nullptr){
+            result->current = MissingSubexpression();
+        } else {
+            result->current = code;
+        }
+    } else {
+        if(code == nullptr){
+            return nullptr;
+        } else {
+            result = stack->alloc<Arguments>();
+            result->current = code;
         }
     }
 
+    //If there is a comma, then there is another argument.
+    if(check(",")){
+        result->next = arguments(true);
+    }
+
     return result;
+}
+
+FunctionCall* Parser::functionArguments(){
+    FunctionCall* result = nullptr;
+
+    if(check("(")){
+        result = stack->alloc<FunctionCall>();
+        //This may be 0 or more arguments.
+        result->arguments = parenthesesArguments();
+
+        if(!check(")")){
+            result->MissingRP = MissingRParentheses();
+        }
+
+        return result;
+    }
+
+    return nullptr;
+}
+
+Index* Parser::index(){
+    Index* result = nullptr;
+    if(check("[")){
+        result = stack->alloc<Index>();
+        //This may be 0 or more arguments.
+        result->arguments = bracketsArguments();
+
+        if(!check("]")){
+            result->MissingRB = MissingRBracket();
+        }
+
+        return result;
+    }
 }
 
 UNode Parser::returnableExpressions(){
@@ -1503,35 +1723,6 @@ UNode Parser::returnableExpressions(){
 
     //Reaching this IS a problem.
     return result;
-}
-
-//TO FIX
-FunctionCall* Parser::call(Scope* input){
-    //If there are any functions of this name in the
-    //current scope or higher scope, then they will be found.
-    std::vector<Function*> allNamedFunctions = findFunctions();
-    FunctionCall* result = nullptr;
-    Parentheses* par = nullptr;
-
-    //Check to see if there are any matching functions.
-    //If not, then return a nullptr to show nothing was found.
-    if(allNamedFunctions.size() == 0){
-        return nullptr;
-    }
-    //Check for any arguments.
-    par = parentheses();
-    if(par == nullptr){
-        //Something something return a function pointer.
-        //For future me to fix.
-        return nullptr;
-    }
-
-    result = stack->alloc<FunctionCall>();
-    result->function = findClosestFunction(allNamedFunctions, par->subexpression);
-    result->arguments = par->subexpression;
-
-    return result;
-
 }
 
 ReturnClass* Parser::Return(){

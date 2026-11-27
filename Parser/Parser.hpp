@@ -51,6 +51,7 @@ public:
     int64_t scopeCount = 0;
 
     bool check(std::string inString);
+    bool checkAND(std::initializer_list<std::string> input);
     bool checkType(FloridaType input);
     bool check(std::initializer_list<std::string> input);
 
@@ -71,10 +72,16 @@ public:
     UNode chainAccess();
     //Check for a variable.
     Variable* variable(Scope* input);
+    //Check for any variants of a variable.
+    //Functions, array index, etc.
+    //v[...], v(...)
+    UNode variableVariant(Scope* input);
     //Check for a member variable.
     //Member variables only push their offset to the stack,
     //not their scope placement.
     MemberVariable* memberVariable(Scope* input);
+    //This will do what memberVariable variableVariant do.
+    UNode memberVariableVariant(Scope* input);
     //Check for the `This` keyword.
     ThisKeyword* checkForThis(Scope* input);
     //Check for an initialization with or without assignment.
@@ -109,10 +116,24 @@ public:
     UNode subtract();
     UNode multiply();
     UNode divide();
+    UNode divideSubexpression();
 
-    UNode primitive();
-    Parentheses* mandatoryParentheses();
+    Negative* negative();
+    //For when it is expected to have (1) but not ().
     Parentheses* parentheses();
+    //For when it is possible to have any number of arguments.
+    Parentheses* parenthesesArguments();
+    //May be repuprosed.
+    Brackets* brackets();
+    //May have 0 or more arguments.
+    Brackets* bracketsArguments();
+    AbsoluteValue* absoluteValue();
+    UNode exponent();
+    UNode exponentLeftSubexpression();
+    UNode exponentRightSubexpression();
+
+    Literal* literal();
+    
 
 //Booleans
     //Helper function for comparisons
@@ -133,12 +154,13 @@ public:
     //All functions are methods.
     //All methods are functions.
     Function* function();
-    Arguments* arguments();
+    Arguments* arguments(bool hasComma);
+    FunctionCall* functionArguments();
+    Index* index();
     //Generate a linked list of initializations.
     Arguments* initializeArguments();
     void functionAppend(Function* input);
     void addScope(Scope* input);
-    FunctionCall* call(Scope* input);
     ReturnClass* Return();
     //Generate a vector of all functions of a particular name.
     std::vector<Function*> findFunctions();
@@ -149,7 +171,7 @@ public:
 
     //Returns the nullptr if false, otherwise returns the correct pointer.
     //Checks given[iter] for the variable name,
-    //then checks each scope from current up.
+    //then checks each scope from current to global.
     Variable* findVariable(Scope* input);
 
     //Error related methods
@@ -161,6 +183,7 @@ public:
     Error* MissingLBracket();
     Error* MissingRBracket();
     Error* MissingSemicolon();
+    Error* MissingBar();
 
     //Error handler
     void errorReport(){

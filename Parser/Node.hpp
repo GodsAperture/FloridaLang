@@ -33,10 +33,14 @@ class Subtraction;
 class Multiplication;
 class Division;
 
+class AbsoluteValue;
 class Parentheses;
-class Negative;
+class Brackets;
 
-class Primitive;
+class Negative;
+class Exponent;
+
+class Literal;
 
 class TypecastClass;
 
@@ -58,6 +62,7 @@ class ForLoop;
 class Function;
 class Arguments;
 class FunctionCall;
+class Index;
 class ReturnClass;
 
 class ObjectClass;
@@ -83,10 +88,14 @@ union UUnion{
     Multiplication* multiplication;
     Division* division;
 
+    AbsoluteValue* absoluteValue;
     Parentheses* parentheses;
-    Negative* negative;
+    Brackets* brackets;
 
-    Primitive* primitive;
+    Negative* negative;
+    Exponent* exponent;
+
+    Literal* literal;
 
     TypecastClass* typecastClass;
 
@@ -108,6 +117,7 @@ union UUnion{
     Function* function;
     Arguments* arguments;
     FunctionCall* functionCall;
+    Index* index;
     ReturnClass* returnClass;
 
     ObjectClass* object;
@@ -137,10 +147,13 @@ enum NodeType : int8_t {
     NTMultiplication,
     NTDivision,
 
+    NTAbsoluteValue,
     NTParentheses,
+    NTBrackets,
     NTNegative,
+    NTExponent,
 
-    NTPrimitive,
+    NTLiteral,
 
     NTTypecastClass,
 
@@ -162,6 +175,7 @@ enum NodeType : int8_t {
     NTFunction,
     NTArguments,
     NTFunctionCall,
+    NTIndex,
     NTReturnClass,
 
     NTObjectClass,
@@ -187,6 +201,7 @@ public:
     //Prints the program back to the user in a proper format.
     virtual void CodePrint(std::string inLeft, std::string inRight) = 0;
     virtual std::string ToString(std::string inLeft, std::string inRight) = 0;
+    virtual void Linker(Scope* input) = 0;
     virtual void FLVMCodeGen(Instructions* inInstructions) = 0;
     //virtual UNode differentiate(int64_t input) = 0;
     virtual ~Node(){};
@@ -224,6 +239,7 @@ public:
 
     void CodePrint(std::string inLeft, std::string inRight) override;
     std::string ToString(std::string inLeft, std::string inRight) override;
+    void Linker(Scope* input) override;
     void FLVMCodeGen(Instructions* inInstructions) override;
 };
 
@@ -235,6 +251,7 @@ public:
     Body();
     void CodePrint(std::string inLeft, std::string inRight) override;
     std::string ToString(std::string inLeft, std::string inRight) override;
+    void Linker(Scope* input) override;
     void FLVMCodeGen(Instructions* inInstructions) override;
 };
 
@@ -254,6 +271,7 @@ public:
     Variable();
     void CodePrint(std::string inLeft, std::string inRight) override;
     std::string ToString(std::string inLeft, std::string inRight) override;
+    void Linker(Scope* input) override;
     void FLVMCodeGen(Instructions* inInstructions) override;
 };
 
@@ -262,6 +280,7 @@ public:
     MemberVariable();
     void CodePrint(std::string inLeft, std::string inRight) override;
     std::string ToString(std::string inLeft, std::string inRight) override;
+    void Linker(Scope* input) override;
     void FLVMCodeGen(Instructions* inInstructions) override;
 };
 
@@ -270,6 +289,7 @@ public:
     Pointer();
     void CodePrint(std::string inLeft, std::string inRight) override;
     std::string ToString(std::string inLeft, std::string inRight) override;
+    void Linker(Scope* input) override;
     void FLVMCodeGen(Instructions* inInstructions) override;
 };
 
@@ -278,6 +298,7 @@ public:
     ThisKeyword();
     void CodePrint(std::string inLeft, std::string inRight) override;
     std::string ToString(std::string inLeft, std::string inRight) override;
+    void Linker(Scope* input) override;
     void FLVMCodeGen(Instructions* inInstructions) override;
 };
 
@@ -350,6 +371,7 @@ class Scope : public Node{
         Scope();
         void CodePrint(std::string inLeft, std::string inRight) override;
         std::string ToString(std::string inLeft, std::string inRight) override;
+        void Linker(Scope* input) override;
         void FLVMCodeGen(Instructions* inInstructions) override;
         
     };
@@ -367,6 +389,7 @@ public:
     Initialize();
     void CodePrint(std::string inLeft, std::string inRight) override;
     std::string ToString(std::string inLeft, std::string inRight) override;
+    void Linker(Scope* input) override;
     void FLVMCodeGen(Instructions* inInstructions) override;
     //Append the `input` to the end of the linked list `next` of Initializations.
     void append(Initialize* input, void* head);
@@ -383,6 +406,7 @@ public:
     Assignment();
     void CodePrint(std::string inLeft, std::string inRight) override;
     std::string ToString(std::string inLeft, std::string inRight) override;
+    void Linker(Scope* input) override;
     void FLVMCodeGen(Instructions* inInstructions) override;
 };
 
@@ -397,6 +421,7 @@ public:
     Addition();
     void CodePrint(std::string inLeft, std::string inRight) override;
     std::string ToString(std::string inLeft, std::string inRight) override;
+    void Linker(Scope* input) override;
     void FLVMCodeGen(Instructions* inInstructions) override;
 };
 
@@ -408,6 +433,7 @@ public:
     Subtraction();
     void CodePrint(std::string inLeft, std::string inRight) override;
     std::string ToString(std::string inLeft, std::string inRight) override;
+    void Linker(Scope* input) override;
     void FLVMCodeGen(Instructions* inInstructions) override;
 };
 
@@ -419,6 +445,7 @@ public:
     Multiplication();
     void CodePrint(std::string inLeft, std::string inRight) override;
     std::string ToString(std::string inLeft, std::string inRight) override;
+    void Linker(Scope* input) override;
     void FLVMCodeGen(Instructions* inInstructions) override;
 };
 
@@ -430,22 +457,51 @@ public:
     Division();
     void CodePrint(std::string inLeft, std::string inRight) override;
     std::string ToString(std::string inLeft, std::string inRight) override;
+    void Linker(Scope* input) override;
     void FLVMCodeGen(Instructions* inInstructions) override;
 };
 
 
 
+class AbsoluteValue : public Node{
+public:
+    UNode subexpression;
+    Error* MissingRB = nullptr;
+
+    AbsoluteValue();
+    void CodePrint(std::string inLeft, std::string inRight) override;
+    std::string ToString(std::string inLeft, std::string inRight) override;
+    void Linker(Scope* input) override;
+    void FLVMCodeGen(Instructions* inInstructions) override;
+};
+
 class Parentheses : public Node{
 public:
     Error* MissingLP = nullptr;
-    Arguments* subexpression = nullptr;
+    UNode subexpression;
     Error* MissingRP = nullptr;
 
     Parentheses();
     void CodePrint(std::string inLeft, std::string inRight) override;
     std::string ToString(std::string inLeft, std::string inRight) override;
+    void Linker(Scope* input) override;
     void FLVMCodeGen(Instructions* inInstructions) override;
 };
+
+class Brackets : public Node{
+public:
+    Error* MissingLB = nullptr;
+    UNode subexpression;
+    Error* MissingRB = nullptr;
+
+    Brackets();
+    void CodePrint(std::string inLeft, std::string inRight) override;
+    std::string ToString(std::string inLeft, std::string inRight) override;
+    void Linker(Scope* input) override;
+    void FLVMCodeGen(Instructions* inInstructions) override;
+};
+
+
 
 class Negative : public Node{
 public:
@@ -454,19 +510,32 @@ public:
     Negative();
     void CodePrint(std::string inLeft, std::string inRight) override;
     std::string ToString(std::string inLeft, std::string inRight) override;
+    void Linker(Scope* input) override;
+    void FLVMCodeGen(Instructions* inInstructions) override;
+};
+
+class Exponent : public Node{
+public:
+    UNode left;
+    UNode right;
+
+    Exponent();
+    void CodePrint(std::string inLeft, std::string inRight) override;
+    std::string ToString(std::string inLeft, std::string inRight) override;
+    void Linker(Scope* input) override;
     void FLVMCodeGen(Instructions* inInstructions) override;
 };
 
 
-
-//Primitive type
-class Primitive : public Node{
+//Literal type
+class Literal : public Node{
 public:
     types value;
 
-    Primitive();
+    Literal();
     void CodePrint(std::string inLeft, std::string inRight) override;
     std::string ToString(std::string inLeft, std::string inRight) override;
+    void Linker(Scope* input) override;
     void FLVMCodeGen(Instructions* inInstructions) override;
 };
 
@@ -481,6 +550,7 @@ public:
     TypecastClass();
     void CodePrint(std::string inLeft, std::string inRight) override;
     std::string ToString(std::string inLeft, std::string inRight) override;
+    void Linker(Scope* input) override;
     void FLVMCodeGen(Instructions* inInstructions) override;
 };
 
@@ -495,6 +565,7 @@ public:
     Equal();
     void CodePrint(std::string inLeft, std::string inRight) override;
     std::string ToString(std::string inLeft, std::string inRight) override;
+    void Linker(Scope* input) override;
     void FLVMCodeGen(Instructions* inInstructions) override;
 };
 
@@ -506,6 +577,7 @@ public:
     NotEqual();
     void CodePrint(std::string inLeft, std::string inRight) override;
     std::string ToString(std::string inLeft, std::string inRight) override;
+    void Linker(Scope* input) override;
     void FLVMCodeGen(Instructions* inInstructions) override;
 };
 
@@ -517,6 +589,7 @@ public:
     GreaterThan();
     void CodePrint(std::string inLeft, std::string inRight) override;
     std::string ToString(std::string inLeft, std::string inRight) override;
+    void Linker(Scope* input) override;
     void FLVMCodeGen(Instructions* inInstructions) override;
 };
 
@@ -528,6 +601,7 @@ public:
     GreaterThanOr();
     void CodePrint(std::string inLeft, std::string inRight) override;
     std::string ToString(std::string inLeft, std::string inRight) override;
+    void Linker(Scope* input) override;
     void FLVMCodeGen(Instructions* inInstructions) override;
 };
 
@@ -539,6 +613,7 @@ public:
     LessThan();
     void CodePrint(std::string inLeft, std::string inRight) override;
     std::string ToString(std::string inLeft, std::string inRight) override;
+    void Linker(Scope* input) override;
     void FLVMCodeGen(Instructions* inInstructions) override;
 };
 
@@ -550,6 +625,7 @@ public:
     LessThanOr();
     void CodePrint(std::string inLeft, std::string inRight) override;
     std::string ToString(std::string inLeft, std::string inRight) override;
+    void Linker(Scope* input) override;
     void FLVMCodeGen(Instructions* inInstructions) override;
 };
 
@@ -564,6 +640,7 @@ public:
     Or();
     void CodePrint(std::string inLeft, std::string inRight) override;
     std::string ToString(std::string inLeft, std::string inRight) override;
+    void Linker(Scope* input) override;
     void FLVMCodeGen(Instructions* inInstructions) override;
 };
 
@@ -575,6 +652,7 @@ public:
     And();
     void CodePrint(std::string inLeft, std::string inRight) override;
     std::string ToString(std::string inLeft, std::string inRight) override;
+    void Linker(Scope* input) override;
     void FLVMCodeGen(Instructions* inInstructions) override;
 };
 
@@ -585,6 +663,7 @@ public:
     Not();
     void CodePrint(std::string inLeft, std::string inRight) override;
     std::string ToString(std::string inLeft, std::string inRight) override;
+    void Linker(Scope* input) override;
     void FLVMCodeGen(Instructions* inInstructions) override;
 };
 
@@ -605,6 +684,7 @@ public:
     IfClass();
     void CodePrint(std::string inLeft, std::string inRight) override;
     std::string ToString(std::string inLeft, std::string inRight) override;
+    void Linker(Scope* input) override;
     void FLVMCodeGen(Instructions* inInstructions) override;
 };
 
@@ -620,6 +700,7 @@ public:
     ForLoop();
     void CodePrint(std::string inLeft, std::string inRight) override;
     std::string ToString(std::string inLeft, std::string inRight) override;
+    void Linker(Scope* input) override;
     void FLVMCodeGen(Instructions* inInstructions) override;
 };
 
@@ -633,6 +714,7 @@ public:
     WhileLoop();
     void CodePrint(std::string inLeft, std::string inRight) override;
     std::string ToString(std::string inLeft, std::string inRight) override;
+    void Linker(Scope* input) override;
     void FLVMCodeGen(Instructions* inInstructions) override;
 };
 
@@ -665,6 +747,7 @@ public:
     Function();
     void CodePrint(std::string inLeft, std::string inRight) override;
     std::string ToString(std::string inLeft, std::string inRight) override;
+    void Linker(Scope* input) override;
     void FLVMCodeGen(Instructions* inInstructions) override;
 };
 
@@ -676,6 +759,7 @@ public:
     Arguments();
     void CodePrint(std::string inLeft, std::string inRight) override;
     std::string ToString(std::string inLeft, std::string inRight) override;
+    void Linker(Scope* input) override;
     void FLVMCodeGen(Instructions* inInstructions) override;
     bool equals(Arguments* input);
     int64_t matchCount(Arguments* input);
@@ -686,12 +770,27 @@ public:
 class FunctionCall : public Node{
 public:
     Function* function = nullptr;
-    Arguments* arguments = nullptr;
-    int64_t argumentByteSize = 0;
+    UNode name;
+    UNode arguments;
+    Error* MissingRP = nullptr;
 
     FunctionCall();
     void CodePrint(std::string inLeft, std::string inRight) override;
     std::string ToString(std::string inLeft, std::string inRight) override;
+    void Linker(Scope* input) override;
+    void FLVMCodeGen(Instructions* inInstructions) override;
+};
+
+class Index : public Node{
+public:
+    UNode name;
+    UNode arguments;
+    Error* MissingRB = nullptr;
+
+    Index();
+    void CodePrint(std::string inLeft, std::string inRight) override;
+    std::string ToString(std::string inLeft, std::string inRight) override;
+    void Linker(Scope* input) override;
     void FLVMCodeGen(Instructions* inInstructions) override;
 };
 
@@ -704,6 +803,7 @@ public:
     ReturnClass();
     void CodePrint(std::string inLeft, std::string inRight) override;
     std::string ToString(std::string inLeft, std::string inRight) override;
+    void Linker(Scope* input) override;
     void FLVMCodeGen(Instructions* inInstructions) override;
 };
 
@@ -726,6 +826,7 @@ public:
     ObjectClass();
     void CodePrint(std::string inLeft, std::string inRight) override;
     std::string ToString(std::string inLeft, std::string inRight) override;
+    void Linker(Scope* input) override;
     void FLVMCodeGen(Instructions* inInstructions) override;
     //Given some variable name, get the offset for the object from this class' stack.
     int64_t whereVariable(std::string input);
@@ -744,6 +845,7 @@ public:
     MemberAccess();
     void CodePrint(std::string inLeft, std::string inRight) override;
     std::string ToString(std::string inLeft, std::string inRight) override;
+    void Linker(Scope* input) override;
     void FLVMCodeGen(Instructions* inInstructions) override;
     int64_t offset();
 };
@@ -759,6 +861,7 @@ public:
     Dereference();
     void CodePrint(std::string inLeft, std::string inRight) override;
     std::string ToString(std::string inLeft, std::string inRight) override;
+    void Linker(Scope* input) override;
     void FLVMCodeGen(Instructions* inInstructions) override;
     int64_t offset();
 };
@@ -773,7 +876,8 @@ enum PError{
     PMissingRCurlyBrace,
     PMissingLBracket,
     PMissingRBracket,
-    PMissingSemicolon
+    PMissingSemicolon,
+    PMissingBar
 };
 
 class Error : public Node{
@@ -788,6 +892,7 @@ public:
     void CodePrint(std::string inLeft, std::string inRight) override;
     std::string ToString(std::string inLeft, std::string inRight) override;
     std::string ErrorPrint();
+    void Linker(Scope* input) override;
     void FLVMCodeGen(Instructions* inInstructions) override;
 };
 #endif

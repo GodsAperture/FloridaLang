@@ -94,7 +94,7 @@
 	}
 
 	char Lexer::peek(){
-		if(count == file.length()){
+		if(count >= file.length()){
 			return EOF;
 		} else {
 			return file[count];
@@ -108,6 +108,7 @@
 		if(compare("object")){
 			return Token(FloridaType::Adjective, std::string_view(file.data() + start, count - start), row, column - 6);
 		}
+
 		if(compare("for")){
 			return Token(FloridaType::For, std::string_view(file.data() + start, count - start), row, column - 3);
 		}
