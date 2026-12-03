@@ -69,21 +69,15 @@ public:
 //Variables and related operations
 
     //Check for a chain of accesses.
-    UNode chainAccess();
+    ChainOfAccess* chainOfAccess();
     //Check for a variable.
-    Variable* variable(Scope* input);
+    Variable* variable();
     //Check for any variants of a variable.
     //Functions, array index, etc.
     //v[...], v(...)
-    UNode variableVariant(Scope* input);
-    //Check for a member variable.
-    //Member variables only push their offset to the stack,
-    //not their scope placement.
-    MemberVariable* memberVariable(Scope* input);
-    //This will do what memberVariable variableVariant do.
-    UNode memberVariableVariant(Scope* input);
+    UNode variableVariant(UNode left);
     //Check for the `This` keyword.
-    ThisKeyword* checkForThis(Scope* input);
+    ThisKeyword* checkForThis();
     //Check for an initialization with or without assignment.
     Node* initialize();
     //Check for an assignment.
@@ -93,7 +87,7 @@ public:
     //Determine the size of an object.
     uint64_t allocationSize(FloridaType input);
     //Convenient method for getting a member access.
-    UNode memberAccess(Scope* input);
+    UNode memberAccess(UNode left);
 
 //Tree related functions.
 
@@ -105,8 +99,6 @@ public:
     UNode commonExpressions();
     //Small subexpressions.
     UNode commonStatements();
-    //Guaranteed returnable expressions.
-    UNode returnableExpressions();
     bool hasTokens();
     bool hasTokens(int64_t input);
 
@@ -120,11 +112,11 @@ public:
 
     Negative* negative();
     //For when it is expected to have (1) but not ().
-    Parentheses* parentheses();
+    Parentheses* parenthesesOR();
     //For when it is possible to have any number of arguments.
     Parentheses* parenthesesArguments();
     //May be repuprosed.
-    Brackets* brackets();
+    Brackets* bracketsOR();
     //May have 0 or more arguments.
     Brackets* bracketsArguments();
     AbsoluteValue* absoluteValue();
@@ -169,11 +161,6 @@ public:
     //The nullptr indicates none may fit.
     Function* findClosestFunction(std::vector<Function*> functions, Arguments* input);
 
-    //Returns the nullptr if false, otherwise returns the correct pointer.
-    //Checks given[iter] for the variable name,
-    //then checks each scope from current to global.
-    Variable* findVariable(Scope* input);
-
     //Error related methods
     Error* MissingSubexpression();
     Error* MissingLParentheses();
@@ -191,7 +178,7 @@ public:
             std::cout << "Errors have been found. Here is a list of them:\n";
         }
         for(size_t i = 0; i < errorStack.size(); i++){
-            std::cout << "[" << i << "]" << errorStack[i]->ErrorPrint();
+            std::cout << "[" << i + 1 << "]" << errorStack[i]->ErrorPrint();    
         }
     }
 

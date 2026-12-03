@@ -10,10 +10,13 @@ class Scope;
 //2 byte representation for all operations.
 //All operations will start with the letter I, shortened from Instruction.
 enum Operation : int16_t {
-    //`NewScope`, `whichScope`, `variableSlotSize`
+    //`INewScope`, `whichScope`, `variableSlotSize`
     //Generates a new scope associated with `whichScope` and preallocates memory the size of `variableSlotSize`.
     INewScope,
-    //`DeleteScope`
+    //'IFindScope`
+    //Stack: Scope Number (fixed8)
+    IFindScope,
+    //`IDeleteScope`
     IDeleteScope,
     //`ICall`, `fixed8`
     //Calls the function associated with the number `fixed8`.
@@ -21,11 +24,11 @@ enum Operation : int16_t {
     //`IReturn`, `fixed8`
     //Exits `fixed8` scopes.
     IReturn,
-    //`CJump`, `fixed8`
+    //`ICJump`, `fixed8`
     //stack: `boolean`
     //Conditionally jumps `fixed8` positions forward in the instruction set.
     ICJump,
-    //`Jump`, `fixed8`
+    //`IJump`, `fixed8`
     //Jumps to the `fixed8` position in the instruction set.
     IJump,
 

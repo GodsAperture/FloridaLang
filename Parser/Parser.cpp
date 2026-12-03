@@ -85,8 +85,11 @@ uint64_t Parser::allocationSize(FloridaType input){
 }
 
 void Parser::parse(){
+    ObjectClass* globalClass = stack->alloc<ObjectClass>();
+    objectStack.push_back(globalClass);
     Scope* result = scope();
-    //The entire program is essentially a scope.
+    objectStack.pop_back();
+    //The entire program is essentially a scope and a class.
     stack->AST = result;
 };
 
@@ -108,37 +111,11 @@ bool Parser::hasTokens(int64_t input){
     return iter + input <= given.size();
 }
 
-Variable* Parser::findVariable(Scope* input){
-    if(iter >= given.size()){
-        return nullptr;
-    }
-    std::string_view name = given[iter].name;
-    Scope* theScope = input;
-    Initialize* theInitialization = nullptr;
-
-    //Search each parent scope.
-    while(theScope != nullptr){
-        theInitialization = theScope->allInitializations;
-        //Check all variables in a given scope.
-        while(theInitialization != nullptr){
-            //If the variable in question is found then
-            //increment iter and return the variable.
-            if(theInitialization->thisVariable->thisToken.name == name){
-                iter++;
-                return theInitialization->thisVariable;
-            }
-            theInitialization = theInitialization->next;
-        }
-        theScope = theScope->parent;
-    }
-
-    return nullptr;
-}
-
-ThisKeyword* Parser::checkForThis(Scope* input){
+ThisKeyword* Parser::checkForThis(){
     if(check("this")){
         ThisKeyword* result = stack->alloc<ThisKeyword>();
         result->objectType = objectStack[objectStack.size() - 1];
+
         return result;
     }
 
@@ -553,12 +530,17 @@ UNode Parser::exponent(){
 UNode Parser::exponentLeftSubexpression(){
     UNode result;
 
-    result = parentheses();
+    result = absoluteValue();
     if(result != nullptr){
         return result;
     }
 
-    result = chainAccess();
+    result = parenthesesOR();
+    if(result != nullptr){
+        return result;
+    }
+
+    result = chainOfAccess();
     if(result != nullptr){
         return result;
     }
@@ -685,10 +667,10 @@ Literal* Parser::literal(){
 
 AbsoluteValue* Parser::absoluteValue(){
     if(check("|")){
-        AbsoluteValue* result;
+        AbsoluteValue* result = nullptr;
         UNode subexpression;
 
-        subexpression = returnableExpressions();
+        subexpression = OR();
         //This is to catch the second bar because |x| looks like
         //the absolute value of x next to another starting absolute value.
         if(subexpression == nullptr){
@@ -707,7 +689,7 @@ AbsoluteValue* Parser::absoluteValue(){
     return nullptr;
 }
 
-Parentheses* Parser::parentheses(){
+Parentheses* Parser::parenthesesOR(){
     Parentheses* result = nullptr;
     if(check("(")){
         result = stack->alloc<Parentheses>();
@@ -736,10 +718,6 @@ Parentheses* Parser::parenthesesArguments(){
 
         result->subexpression = arguments(false);
 
-        if(result->subexpression == nullptr){
-            result->subexpression = MissingSubexpression();
-        }
-
         if(check(")")){
             return result;
         } else {
@@ -751,7 +729,7 @@ Parentheses* Parser::parenthesesArguments(){
     return nullptr;
 }
 
-Brackets* Parser::brackets(){
+Brackets* Parser::bracketsOR(){
     Brackets* result = nullptr;
     if(check("[")){
         result = stack->alloc<Brackets>();
@@ -995,7 +973,17 @@ Body* Parser::body(){
 UNode Parser::commonExpressions(){
     UNode result;
 
-    result = call(stack->currentScope);
+    result = IF();
+    if(result.joker.node != nullptr){
+        return result;
+    }
+
+    result = FOR();
+    if(result.joker.node != nullptr){
+        return result;
+    }
+    
+    result = WHILE();
     if(result.joker.node != nullptr){
         return result;
     }
@@ -1032,29 +1020,6 @@ UNode Parser::commonExpressions(){
                 MissingSemicolon();
             }
         }
-        return result;
-    }
-
-    result = IF();
-    if(result.joker.node != nullptr){
-        return result;
-    }
-
-    result = OR();
-    if(result.joker.node != nullptr){
-        if(!check(";")){
-            MissingSemicolon();
-        }
-        return result;
-    }
-
-    result = FOR();
-    if(result.joker.node != nullptr){
-        return result;
-    }
-    
-    result = WHILE();
-    if(result.joker.node != nullptr){
         return result;
     }
 
@@ -1259,91 +1224,79 @@ WhileLoop* Parser::WHILE(){
 
 
 //Chain of access
-UNode Parser::chainAccess(){
+ChainOfAccess* Parser::chainOfAccess(){
     UNode left;
     UNode right;
-    UNode result;
+    ChainOfAccess* result = nullptr;
+    UNode head;
+    Scope* whichScope = nullptr;
 
-    left = variableVariant(stack->currentScope);
-    if(left == nullptr){
-        return left;
+    head = variable();
+    if(head != nullptr){
+        whichScope = head.joker.variable->owner;
+    } else {
+        return nullptr;
     }
+    result = stack->alloc<ChainOfAccess>();
+    result->whichScope = whichScope;
+
+    left = variableVariant(head);
 
     //Check for any sort of member access.
-    right = memberAccess(stack->currentScope);
+    right = memberAccess(left);
+    if(right != nullptr){
+        result->body = right;
+        return result;
+    }
 
-    return left;
+    result->body = left;
+    return result;
 }
 
 //Variable stuff
-Variable* Parser::variable(Scope* input){
-    Variable* result = nullptr;
-
-    result = checkForThis(input);
-    if(result != nullptr){
-        return result;
-    }
-
-    result = findVariable(input);
-    if(result != nullptr){
-        return result;
-    }
-
-    //This isn't an error, just that a variable wasn't found.
-    return nullptr;
-}
-
-//TO DO
-UNode Parser::variableVariant(Scope* input){
-    Variable* left;
-    UNode right;
-
-    //Check for a variable.
-    left = findVariable(stack->currentScope);
-    if(left == nullptr){
-        return right;
-    }
-
-    //Check for v(...)
-    right = functionArguments();
-    if(right != nullptr){
-        right.joker.functionCall->name = left;
-        return right;
-    }
-
-    //Check for v[...]
-    right = bracketsArguments();
-    if(right != nullptr){
-        right.joker.index->name = left;
-    }
-
-    right = left;
-    return right;
-}
-
-MemberVariable* Parser::memberVariable(Scope* input){
-    MemberVariable* result = nullptr;
-    Variable* theVariable = findVariable(input);
-    if(theVariable == nullptr){
+Variable* Parser::variable(){
+    if(iter >= given.size()){
         return nullptr;
     }
 
-    //Just copy all of the traits, except for next.
-    //next is not needed.
-    result = stack->alloc<MemberVariable>();
-    result->thisToken = theVariable->thisToken;
-    result->owner = theVariable->owner;
-    result->stackBytePosition = theVariable->stackBytePosition;
-    result->value = theVariable->value;
-    result->objectType = theVariable->objectType;
+    Variable* result = nullptr;
+
+    result = checkForThis();
+    if(result != nullptr){
+        return result;
+    }
+
+    Token name = given[iter];
+
+    if(!checkType(FloridaType::Identifier)){
+        return nullptr;
+    }
+
+    result = stack->alloc<Variable>();
+    result->thisToken = name;
 
     return result;
 }
 
-UNode Parser::memberVariableVariant(Scope* input){
-    UNode result;
+//Variants of variables.
+UNode Parser::variableVariant(UNode left){
+    UNode right;
 
-    result = 
+    //Check for (...) for v(...).
+    right = functionArguments();
+    if(right != nullptr){
+        right.joker.functionCall->name = left;
+        return variableVariant(right);
+    }
+
+    //Check for [...] for v[...].
+    right = bracketsArguments();
+    if(right != nullptr){
+        right.joker.index->name = left;
+        return variableVariant(right);
+    }
+
+    return left;
 }
 
 
@@ -1434,94 +1387,95 @@ UNode Parser::assignment(){
 }
 
 ObjectClass* Parser::object(){
-    if(!hasTokens(3)){
+    if(!check("object")){
         return nullptr;
     }
-
-    bool bool1 = given[iter].getName() == "object";
     std::string_view name = given[iter + 1].name;
-    bool bool2 = given[iter + 2].getName() == "{";
 
-    if(bool1 & bool2){
-        iter++;
-        iter++;
-        iter++;
-        ObjectClass* result = stack->alloc<ObjectClass>();
-        result->type = FloridaType::Object;
-        result->name = name;
-        result->code = scope();
-        result->code->associatedClass = result;
-
-        if(!check("}")){
-            //TO DO, debugging.
-        }
-        stack->currentScope->push(result);
-
-        Initialize* currentInitialize = result->code->allInitializations;
-        //Use this to determine the size of the object in memory.
-        if(currentInitialize != nullptr){
-            //The tail end of `memoryOrder` will have the variable
-            //with the highest `stackBytePosition`. If I addOffset its
-            //stackBytePosition to its size in memory, then I know
-            //how large this object will be.
-            while(currentInitialize->memoryOrder != nullptr){
-                currentInitialize = currentInitialize->memoryOrder;
-            }
-
-            //Determine the size of the object allocation.
-            if(currentInitialize->thisVariable->objectType == nullptr){
-                result->memorySize = currentInitialize->thisVariable->stackBytePosition + allocationSize(currentInitialize->thisVariable->type);
-            } else {
-                result->memorySize = currentInitialize->thisVariable->stackBytePosition + currentInitialize->thisVariable->objectType->memorySize;
-            }
-        }
-        return result;
+    if(!check("{")){
+        MissingLCurlyBrace();
     }
 
-    return nullptr;
+    ObjectClass* result = stack->alloc<ObjectClass>();
+    objectStack.push_back(result);
+    result->type = FloridaType::Object;
+    result->name = name;
+    result->code = scope();
+    result->code->associatedClass = result;
 
+    if(!check("}")){
+        MissingRCurlyBrace();
+    }
+
+    stack->currentScope->push(result);
+
+    Initialize* currentInitialize = result->code->allInitializations;
+    //Use this to determine the size of the object in memory.
+    if(currentInitialize != nullptr){
+        //The tail end of `memoryOrder` will have the variable
+        //with the highest `stackBytePosition`. If I addOffset its
+        //stackBytePosition to its size in memory, then I know
+        //how large this object will be.
+        while(currentInitialize->memoryOrder != nullptr){
+            currentInitialize = currentInitialize->memoryOrder;
+        }
+
+        //Determine the size of the object allocation.
+        if(currentInitialize->thisVariable->objectType == nullptr){
+            result->memorySize = currentInitialize->thisVariable->stackBytePosition + allocationSize(currentInitialize->thisVariable->type);
+        } else {
+            result->memorySize = currentInitialize->thisVariable->stackBytePosition + currentInitialize->thisVariable->objectType->memorySize;
+        }
+    }
+
+    objectStack.pop_back();
+
+    return result;
 }
 
-UNode Parser::memberAccess(Scope* input){
-    Scope* leftScope = nullptr;
+//TO FIX
+UNode Parser::memberAccess(UNode left){
+    UNode newChain;
+    UNode var;
     UNode right;
     UNode result;
 
-    //If the input is a nullptr
-    //then we assume to start at the local scope.
-    //otherwise the variable is in the given scope.
-
-    //Check for an existing variable, member variable,
-    //or a function that returns a variable reference.
-    //left = getReference(input);
-
     if(check(".")){
         result = stack->alloc<MemberAccess>();
+        result.joker.memberAccess->left = left;
 
-        right = memberVariable(leftScope);
-        if(right != nullptr){
+        var = variable();
+        right = variableVariant(var);
+        if(right == nullptr){
+            result.joker.memberAccess->right = MissingSubexpression();
+        } else {
             result.joker.memberAccess->right = right;
-
-            return result;
         }
 
-        right = call(leftScope);
-        if(right != nullptr){
-            result.joker.memberAccess->right = right;
-
-            return result;
+        newChain = memberAccess(result);
+        if(newChain != nullptr){
+            return newChain;
         }
 
-        //TO UPDATE: Include arrays and such
+        //This is a problem.
         return result;
     }   
 
     if(check("->")){
         result = stack->alloc<Dereference>();
+        result.joker.dereference->left = left;
 
-        right = memberAccess(leftScope);
+        var = variable();
+        right = variableVariant(var);
         if(right == nullptr){
-            result.joker.memberAccess->right = MissingSubexpression();
+            result.joker.dereference->right = MissingSubexpression();
+        } else {
+            result.joker.dereference->right = right;
+        }
+
+        newChain = memberAccess(result);
+        if(newChain != nullptr){
+            return newChain;
         }
 
         return result;
@@ -1637,10 +1591,9 @@ Arguments* Parser::initializeArguments(){
 Arguments* Parser::arguments(bool hasComma){
     UNode code;
     Arguments* result = nullptr;
-    Arguments* next = nullptr;
 
     //Check for any sort  of subexpression.
-    code = returnableExpressions();
+    code = assignment();
     //If there is no code, then there is no argument.
     if(hasComma){
         result = stack->alloc<Arguments>();
@@ -1652,7 +1605,18 @@ Arguments* Parser::arguments(bool hasComma){
         }
     } else {
         if(code == nullptr){
-            return nullptr;
+            //No arguments and no missing first argument.
+            if(!check(",")){
+                return nullptr;
+            } else {
+            //No first argument and a comma found.
+            //Looks like this: f(, x)
+                result = stack->alloc<Arguments>();
+                result->current = MissingSubexpression();
+
+                result->next = arguments(true);
+                return result;
+            }
         } else {
             result = stack->alloc<Arguments>();
             result->current = code;
@@ -1669,15 +1633,12 @@ Arguments* Parser::arguments(bool hasComma){
 
 FunctionCall* Parser::functionArguments(){
     FunctionCall* result = nullptr;
+    Parentheses* arguments = parenthesesArguments();
 
-    if(check("(")){
+    if(arguments != nullptr){
         result = stack->alloc<FunctionCall>();
         //This may be 0 or more arguments.
-        result->arguments = parenthesesArguments();
-
-        if(!check(")")){
-            result->MissingRP = MissingRParentheses();
-        }
+        result->arguments = arguments;
 
         return result;
     }
@@ -1687,48 +1648,23 @@ FunctionCall* Parser::functionArguments(){
 
 Index* Parser::index(){
     Index* result = nullptr;
-    if(check("[")){
+    Brackets* arguments = bracketsArguments();
+
+    if(arguments != nullptr){
         result = stack->alloc<Index>();
         //This may be 0 or more arguments.
-        result->arguments = bracketsArguments();
-
-        if(!check("]")){
-            result->MissingRB = MissingRBracket();
-        }
+        result->arguments = arguments;
 
         return result;
     }
-}
 
-UNode Parser::returnableExpressions(){
-    UNode result;
-
-    result = call(stack->currentScope);
-    if(result != nullptr){
-        return result;
-    }
-
-    result = assignment();
-    if(result != nullptr){
-        if(!check(";")){
-            MissingSubexpression();
-        }
-        return result;
-    }
-
-    result = OR();
-    if(result != nullptr){
-        return result;
-    }
-
-    //Reaching this IS a problem.
-    return result;
+    return nullptr;
 }
 
 ReturnClass* Parser::Return(){
     //Check for the string and then the statement that follows.
     if(check("return")){
-        UNode statement = commonStatements();
+        UNode statement = assignment();
         ReturnClass* result = stack->alloc<ReturnClass>();
         result->statement = statement;
         int64_t returnCount = 1;

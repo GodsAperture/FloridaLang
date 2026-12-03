@@ -1,6 +1,10 @@
 float8 x = 3.14;
 float8 y = 2.718;
 
-float8 fun(){
+float8 fun(float8 x){
     return x^2 + 2*x + 3;
 }
+
+x = fun(x);
+
+var1.var2->var3[x + 6](|fun(x)|);

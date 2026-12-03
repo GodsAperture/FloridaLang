@@ -131,6 +131,10 @@ int64_t allocationSize(FloridaType input){
         return body.ToString(inLeft, inRight);
     }
 
+    Scope* TypecastClass::Linker(Scope* input){
+        return body.Linker(input); 
+    }
+
     void TypecastClass::FLVMCodeGen(Instructions* inInstructions){
         types result;
         //Generate the code.
@@ -355,8 +359,9 @@ int64_t allocationSize(FloridaType input){
         }
     }
 
-    void Scope::Linker(Scope* input){
-        body->Linker(this);
+//TO DO: Link all variables, objects, and functions, then byte assign as needed.
+    Scope* Scope::Linker(Scope* input){
+        return body->Linker(this);
     }
 
     void Scope::FLVMCodeGen(Instructions* inInstructions){
@@ -617,8 +622,8 @@ int64_t allocationSize(FloridaType input){
         }
     }
 
-    void Literal::Linker(Scope* input){
-        //Do nothing
+    Scope* Literal::Linker(Scope* input){
+        return input;
     }
 
     void Literal::FLVMCodeGen(Instructions* inInstructions){
@@ -663,11 +668,11 @@ int64_t allocationSize(FloridaType input){
         }   
     }
 
-    void Body::Linker(Scope* input){
-        current.Linker(input);
+    Scope* Body::Linker(Scope* input){
         if(next != nullptr){
             next->Linker(input);
         }
+        return current.Linker(input);
     }
 
     void Body::FLVMCodeGen(Instructions* inInstructions){
@@ -685,6 +690,47 @@ int64_t allocationSize(FloridaType input){
 
 
 
+//Chain of access
+    ChainOfAccess::ChainOfAccess(){
+        nodeType = NodeType::NTChainOfAccess;
+    }
+
+    void ChainOfAccess::CodePrint(std::string inLeft, std::string inRight){
+        std::cout << ToString(inLeft, inRight);
+    }
+
+    std::string ChainOfAccess::ToString(std::string inLeft, std::string inRight){
+        return body.ToString(inLeft, inRight);
+    }
+
+    Scope* ChainOfAccess::Linker(Scope* input){
+        return body.Linker(input);
+    }
+
+    void ChainOfAccess::FLVMCodeGen(Instructions* inInstructions){
+        types thing;
+
+        //Generate the push instruction.
+        thing.operation[0] = Operation::IPush;
+        inInstructions->push(thing);
+        //Get the scope's number.
+        thing.fixed8 = whichScope->whichScope;
+        inInstructions->push(thing);
+        //Generate the find scope instruction.
+        thing.operation[0] = Operation::IFindScope;
+        inInstructions->push(thing);
+        //Add the two pointers together.
+        thing.operation[0] = Operation::IAdd;
+        inInstructions->push(thing);
+        //Add them as fixed8.
+        thing.type[0] = FloridaType::fixed8;
+        inInstructions->push(thing);
+        inInstructions->push(thing);
+        //Push to the instructions twice to clarify both are fixed8.
+    }
+
+
+
 //Variable
     Variable::Variable(){
         nodeType = NodeType::NTVariable;
@@ -698,19 +744,18 @@ int64_t allocationSize(FloridaType input){
         return std::string(thisToken.name);
     }
 
-    void Variable::Linker(Scope* input){
-        Scope* currentScope = input;
+    Scope* Variable::Linker(Scope* input){
         Variable* currentVariable = input->getVariable(thisToken.name);
 
         if(currentVariable != nullptr){
             owner = currentVariable->owner;
             stackBytePosition = currentVariable->stackBytePosition;
             value = currentVariable->value;
-
             objectType = currentVariable->objectType;
         } else {
             //Error, unlinkable variable found.
         }
+        return input;
     }
 
     void Variable::FLVMCodeGen(Instructions* inInstructions){
@@ -744,39 +789,6 @@ int64_t allocationSize(FloridaType input){
 
 
 
-//Member Variable
-    MemberVariable::MemberVariable(){
-        nodeType = NodeType::NTMemberVariable;
-    }
-
-    void MemberVariable::CodePrint(std::string inLeft, std::string inRight){
-        std::cout << ToString(inLeft, inRight);
-    }
-
-    std::string MemberVariable::ToString(std::string inLeft, std::string inRight){
-        return thisToken.getName();
-    }
-
-    void MemberVariable::Linker(Scope* input){
-        Scope* currentScope = input;
-        Variable* currentVariable = input->getVariable(thisToken.name);
-
-        if(currentVariable != nullptr){
-            owner = currentVariable->owner;
-            stackBytePosition = currentVariable->stackBytePosition;
-            value = currentVariable->value;
-            objectType = currentVariable->objectType;
-        } else {
-            //Error, unlinkable variable found.
-        }
-    }
-
-    void MemberVariable::FLVMCodeGen(Instructions* inInstructions){
-        
-    }
-
-
-
 //Pointer
     Pointer::Pointer(){
         nodeType = NodeType::NTPointer;
@@ -788,6 +800,11 @@ int64_t allocationSize(FloridaType input){
 
     std::string Pointer::ToString(std::string inLeft, std::string inRight){
         return thisToken.getName();
+    }
+
+    //TO DO
+    Scope* Pointer::Linker(Scope* input){
+        return nullptr;
     }
 
     //TO DO
@@ -810,8 +827,9 @@ int64_t allocationSize(FloridaType input){
         return "this";
     }
 
-    void ThisKeyword::Linker(Scope* input){
+    Scope* ThisKeyword::Linker(Scope* input){
         owner = input;
+        return input;
     }
 
     //TO DO
@@ -867,8 +885,11 @@ int64_t allocationSize(FloridaType input){
         }
     }
 
-    void Initialize::Linker(Scope* input){
-        //Do nothing
+    Scope* Initialize::Linker(Scope* input){
+        if(code != nullptr){
+            code.Linker(input);
+        }
+        return input;
     }
 
     void Initialize::FLVMCodeGen(Instructions* inInstructions){
@@ -942,6 +963,11 @@ int64_t allocationSize(FloridaType input){
         right.ToString(inLeft, inRight) + inRight;
     }
 
+    Scope* Assignment::Linker(Scope* input){
+        right.Linker(input);
+        return left.Linker(input);
+    }
+
     //TO FIX
     void Assignment::FLVMCodeGen(Instructions* inInstructions){
         //Evaluate the right hand side before assigning.
@@ -974,6 +1000,11 @@ int64_t allocationSize(FloridaType input){
         return left.ToString(inLeft, inRight) + 
         " + " +
         right.ToString(inLeft, inRight);
+    }
+
+    Scope* Addition::Linker(Scope* input){
+        right.Linker(input);
+        return left.Linker(input);
     }
 
     void Addition::FLVMCodeGen(Instructions* inInstructions){
@@ -1013,6 +1044,11 @@ int64_t allocationSize(FloridaType input){
         right.ToString(inLeft, inRight);
     }
 
+    Scope* Subtraction::Linker(Scope* input){
+        right.Linker(input);
+        return left.Linker(input);
+    }
+
     void Subtraction::FLVMCodeGen(Instructions* inInstructions){
         types result;
 
@@ -1048,6 +1084,11 @@ int64_t allocationSize(FloridaType input){
         return left.ToString(inLeft, inRight) + 
         " * " + 
         right.ToString(inLeft, inRight);
+    }
+
+    Scope* Multiplication::Linker(Scope* input){
+        right.Linker(input);
+        return left.Linker(input);
     }
 
     void Multiplication::FLVMCodeGen(Instructions* inInstructions){
@@ -1087,6 +1128,11 @@ int64_t allocationSize(FloridaType input){
         right.ToString(inLeft, inRight);
     }
 
+    Scope* Division::Linker(Scope* input){
+        right.Linker(input);
+        return left.Linker(input);
+    }
+
     void Division::FLVMCodeGen(Instructions* inInstructions){
         types result;
 
@@ -1107,6 +1153,30 @@ int64_t allocationSize(FloridaType input){
 
 
 
+//Absolute Value ||
+    AbsoluteValue::AbsoluteValue(){
+        nodeType = NodeType::NTAbsoluteValue;
+    }
+
+    void AbsoluteValue::CodePrint(std::string inLeft, std::string inRight){
+        std::cout << ToString(inLeft, inRight);
+    }
+
+    std::string AbsoluteValue::ToString(std::string inLeft, std::string inRight){
+        return "|" + subexpression.ToString(inLeft, inRight) + "|";
+    }
+
+    Scope* AbsoluteValue::Linker(Scope* input){
+        return subexpression.Linker(input);
+    }
+
+    //TO DO
+    void AbsoluteValue::FLVMCodeGen(Instructions* Instructions){
+
+    }
+
+
+
 //Parentheses ()
     Parentheses::Parentheses(){
        nodeType = NodeType::NTParentheses;
@@ -1122,6 +1192,10 @@ int64_t allocationSize(FloridaType input){
         return "(" + subexpression.ToString(inLeft, inRight) + ")";
     }
 
+    Scope* Parentheses::Linker(Scope* input){
+        return subexpression.Linker(input);
+    }
+
     void Parentheses::FLVMCodeGen(Instructions* inInstructions){
         //Generate the code for the subexpression.
         subexpression.FLVMCodeGen(inInstructions);
@@ -1133,6 +1207,24 @@ int64_t allocationSize(FloridaType input){
     Brackets::Brackets(){
         nodeType = NodeType::NTBrackets;
     }
+
+    void Brackets::CodePrint(std::string inLeft, std::string inRight){
+        std::cout << ToString(inLeft, inRight);
+    }
+
+    std::string Brackets::ToString(std::string inLeft, std::string inRight){
+        return "[" + subexpression.ToString(inLeft, inRight) + "]";
+    }
+
+    Scope* Brackets::Linker(Scope* input){
+        return subexpression.Linker(input);
+    }
+
+    //TO DO
+    void Brackets::FLVMCodeGen(Instructions* inInstructions){
+
+    }
+
 
 
 //Negative -
@@ -1147,6 +1239,10 @@ int64_t allocationSize(FloridaType input){
 
     std::string Negative::ToString(std::string inLeft, std::string inRight){
         return "-" + right.ToString(inLeft, inRight);
+    }
+
+    Scope* Negative::Linker(Scope* input){
+        return right.Linker(input);
     }
 
     void Negative::FLVMCodeGen(Instructions* inInstructions){
@@ -1173,6 +1269,11 @@ int64_t allocationSize(FloridaType input){
         return left.ToString(inLeft, inRight) + "^" + right.ToString(inLeft, inRight);
     }
 
+    Scope* Exponent::Linker(Scope* input){
+        right.Linker(input);
+        return left.Linker(input);
+    }
+
     //TO DO
     void Exponent::FLVMCodeGen(Instructions* inInstructions){
         
@@ -1193,6 +1294,11 @@ int64_t allocationSize(FloridaType input){
 
     std::string Equal::ToString(std::string inLeft, std::string inRight){
         return left.ToString(inLeft, inRight) + " == " + right.ToString(inLeft, inRight);
+    }
+
+    Scope* Equal::Linker(Scope* input){
+        right.Linker(input);
+        return left.Linker(input);
     }
 
     void Equal::FLVMCodeGen(Instructions* inInstructions){
@@ -1221,6 +1327,11 @@ int64_t allocationSize(FloridaType input){
         return left.ToString(inLeft, inRight) + " != " + right.ToString(inLeft, inRight);
     }
 
+    Scope* NotEqual::Linker(Scope* input){
+            right.Linker(input);
+            return left.Linker(input);
+        }
+
     void NotEqual::FLVMCodeGen(Instructions* inInstructions){
         types result;
         left.FLVMCodeGen(inInstructions);
@@ -1245,6 +1356,11 @@ int64_t allocationSize(FloridaType input){
 
     std::string GreaterThan::ToString(std::string inLeft, std::string inRight){
         return left.ToString(inLeft, inRight) + " > " + right.ToString(inLeft, inRight);
+    }
+
+    Scope* GreaterThan::Linker(Scope* input){
+        right.Linker(input);
+        return left.Linker(input);
     }
 
     void GreaterThan::FLVMCodeGen(Instructions* inInstructions){
@@ -1273,6 +1389,11 @@ int64_t allocationSize(FloridaType input){
         return left.ToString(inLeft, inRight) + " >= " + right.ToString(inLeft, inRight);
     }
 
+    Scope* GreaterThanOr::Linker(Scope* input){
+        right.Linker(input);
+        return left.Linker(input);
+    }
+
     void GreaterThanOr::FLVMCodeGen(Instructions* inInstructions){
         types result;   
         left.FLVMCodeGen(inInstructions);
@@ -1297,6 +1418,11 @@ int64_t allocationSize(FloridaType input){
 
     std::string LessThan::ToString(std::string inLeft, std::string inRight){
         return left.ToString(inLeft, inRight) + " < " + right.ToString(inLeft, inRight);
+    }
+
+    Scope* LessThan::Linker(Scope* input){
+        right.Linker(input);
+        return left.Linker(input);
     }
 
     void LessThan::FLVMCodeGen(Instructions* inInstructions){
@@ -1325,6 +1451,11 @@ int64_t allocationSize(FloridaType input){
         return left.ToString(inLeft, inRight) + " <= " + right.ToString(inLeft, inRight);
     }
 
+    Scope* LessThanOr::Linker(Scope* input){
+        right.Linker(input);
+        return left.Linker(input);
+    }
+
     void LessThanOr::FLVMCodeGen(Instructions* inInstructions){
         types result;
         left.FLVMCodeGen(inInstructions);
@@ -1351,6 +1482,11 @@ int64_t allocationSize(FloridaType input){
         return left.ToString(inLeft, inRight) + " OR " + right.ToString(inLeft, inRight);
     }
 
+    Scope* Or::Linker(Scope* input){
+        right.Linker(input);
+        return left.Linker(input);
+    }
+    
     void Or::FLVMCodeGen(Instructions* inInstructions){
         types result;
         left.FLVMCodeGen(inInstructions);
@@ -1377,6 +1513,11 @@ int64_t allocationSize(FloridaType input){
         return left.ToString(inLeft, inRight) + " AND " + right.ToString(inLeft, inRight);
     }
 
+    Scope* And::Linker(Scope* input){
+        right.Linker(input);
+        return left.Linker(input);
+    }
+
     void And::FLVMCodeGen(Instructions* inInstructions){
         types result;
         left.FLVMCodeGen(inInstructions);
@@ -1400,6 +1541,10 @@ int64_t allocationSize(FloridaType input){
 
     std::string Not::ToString(std::string inLeft, std::string inRight){
         return "!" + right.ToString(inLeft, inRight);
+    }
+
+    Scope* Not::Linker(Scope* input){
+        return right.Linker(input);
     }
 
     void Not::FLVMCodeGen(Instructions* inInstructions){
@@ -1451,6 +1596,13 @@ int64_t allocationSize(FloridaType input){
                 elseBody->ToString("  " + inLeft, ";") +
             "\n" + inLeft + "}\n";
         }
+    }
+
+    Scope* IfClass::Linker(Scope* input){
+        condition.Linker(input);
+        ifBody->Linker(input);
+        elseBody->Linker(input);
+        return nullptr;
     }
 
     //TO FIX
@@ -1575,6 +1727,20 @@ int64_t allocationSize(FloridaType input){
         "\n" + inLeft + "}\n";
     }
 
+    Scope* ForLoop::Linker(Scope* input){
+        if(assign != nullptr){
+            assign.Linker(body);
+        }
+        if(condition != nullptr){
+            condition.Linker(body);
+        }
+        if(incrementer != nullptr){
+            incrementer.Linker(body);
+        }
+        body->Linker(body);
+        return nullptr;
+    }
+
     void ForLoop::FLVMCodeGen(Instructions* inInstructions){
         types result;
         //The initial value of a for loop.
@@ -1671,6 +1837,14 @@ int64_t allocationSize(FloridaType input){
         inLeft + "}\n";
     }
 
+    Scope* WhileLoop::Linker(Scope* input){
+        if(condition != nullptr){
+            condition.Linker(body);
+        }
+        body->Linker(body);
+        return nullptr;
+    }
+
     void WhileLoop::FLVMCodeGen(Instructions* inInstructions){
         types result;
         //Generate the push instruction.
@@ -1746,9 +1920,17 @@ int64_t allocationSize(FloridaType input){
         }
         result += "){\n";
         result += code->ToString("  " + inLeft, ";");
-        result += "\n" + inLeft + "}\n";
+        result += "\n" + inLeft + "}";
 
         return result;
+    }
+
+    Scope* Function::Linker(Scope* input){
+        if(allArguments != nullptr){
+            allArguments->Linker(code);
+        }
+        code->Linker(code);
+        return nullptr;
     }
 
     void Function::FLVMCodeGen(Instructions* inInstructions){
@@ -1764,49 +1946,6 @@ int64_t allocationSize(FloridaType input){
                 allFunctions->FLVMCodeGen(inInstructions);
             }
         }
-    }
-
-
-
-
-//Function calls
-    FunctionCall::FunctionCall(){
-        nodeType = NodeType::NTFunctionCall;
-    }
-
-    void FunctionCall::CodePrint(std::string inLeft, std::string inRight){
-        std::cout << "\x1b[35m" + std::string(function->name) + "\x1b[0m(";
-        arguments->CodePrint(inLeft, "");
-        std::cout << ")";
-    }
-
-    std::string FunctionCall::ToString(std::string inLeft, std::string inRight){
-        return std::string(function->name) + "(" + arguments->ToString(inLeft, "") + ")";
-    }
-
-    void FunctionCall::FLVMCodeGen(Instructions* inInstructions){
-        types result;
-        //Create a new scope
-        result.operation[0] = Operation::INewScope;
-        inInstructions->push(result);
-        //Push which scope this is.
-        result.fixed8 = function->code->whichScope;
-        inInstructions->push(result);
-        //Push how many slots are needed by this scope.
-        result.fixed8 = function->code->variableSlotSize;
-        inInstructions->push(result);
-
-        //Generate the arguments, if any.
-        if(arguments != nullptr){
-            arguments->FLVMCodeGen(inInstructions);
-        }
-
-        //Push the call operation.
-        result.operation[0] = Operation::ICall;
-        inInstructions->push(result);
-        //This is where in the instruction set the function exists.
-        result.fixed8 = function->position;
-        inInstructions->push(result);
     }
 
 
@@ -1832,6 +1971,14 @@ int64_t allocationSize(FloridaType input){
         } else {
             return current.ToString("", "");
         }
+    }
+
+    Scope* Arguments::Linker(Scope* input){
+        current.Linker(input);
+        if(next != nullptr){
+            next->Linker(input);
+        }
+        return nullptr;
     }
 
     void Arguments::FLVMCodeGen(Instructions* inInstructions){
@@ -1905,6 +2052,77 @@ int64_t allocationSize(FloridaType input){
 
 
 
+//Function calls
+    FunctionCall::FunctionCall(){
+        nodeType = NodeType::NTFunctionCall;
+    }
+
+    void FunctionCall::CodePrint(std::string inLeft, std::string inRight){
+        std::cout << ToString(inLeft, inRight);
+    }
+
+    std::string FunctionCall::ToString(std::string inLeft, std::string inRight){
+        return std::string(name.ToString(inLeft, inRight)) + arguments->ToString(inLeft, inRight);
+    }
+
+    Scope* FunctionCall::Linker(Scope* input){
+        arguments->Linker(input);
+        return nullptr;
+    }
+
+    void FunctionCall::FLVMCodeGen(Instructions* inInstructions){
+        types result;
+        //Create a new scope
+        result.operation[0] = Operation::INewScope;
+        inInstructions->push(result);
+        //Push which scope this is.
+        result.fixed8 = function->code->whichScope;
+        inInstructions->push(result);
+        //Push how many slots are needed by this scope.
+        result.fixed8 = function->code->variableSlotSize;
+        inInstructions->push(result);
+
+        //Generate the arguments, if any.
+        if(arguments != nullptr){
+            arguments->FLVMCodeGen(inInstructions);
+        }
+
+        //Push the call operation.
+        result.operation[0] = Operation::ICall;
+        inInstructions->push(result);
+        //This is where in the instruction set the function exists.
+        result.fixed8 = function->position;
+        inInstructions->push(result);
+    }
+
+
+
+//Index
+    Index::Index(){
+        nodeType = NodeType::NTIndex;
+    }
+
+    void Index::CodePrint(std::string inLeft, std::string inRight){
+        std::cout << ToString(inLeft, inRight);
+    }
+
+    std::string Index::ToString(std::string inLeft, std::string inRight){
+        return name.ToString(inLeft, inRight) + arguments->ToString(inLeft, inRight);
+    }
+
+    Scope* Index::Linker(Scope* input){
+        name.Linker(input);
+        return arguments->Linker(input);
+        return nullptr;
+    }
+
+    //TO DO
+    void Index::FLVMCodeGen(Instructions* inInstructions){
+
+    }
+
+
+
 //Return statements
     ReturnClass::ReturnClass(){
         nodeType = NodeType::NTReturnClass;
@@ -1918,6 +2136,11 @@ int64_t allocationSize(FloridaType input){
 
     std::string ReturnClass::ToString(std::string inLeft, std::string inRight){
         return inLeft + "return " + statement.ToString(inLeft, inRight) + inRight;
+    }
+
+    Scope* ReturnClass::Linker(Scope* input){
+        statement.Linker(input);
+        return nullptr;
     }
 
     void ReturnClass::FLVMCodeGen(Instructions* inInstructions){
@@ -1959,6 +2182,11 @@ int64_t allocationSize(FloridaType input){
         }
     }
 
+    Scope* ObjectClass::Linker(Scope* input){
+        code->Linker(code);
+        return nullptr;
+    }
+
     void ObjectClass::FLVMCodeGen(Instructions* inInstructions){
         //TO DO
     }
@@ -1978,6 +2206,11 @@ int64_t allocationSize(FloridaType input){
 
     std::string MemberAccess::ToString(std::string inLeft, std::string inRight){
         return left.ToString(inLeft, inRight) + "." + right.ToString(inLeft, inRight);
+    }
+
+    Scope* MemberAccess::Linker(Scope* input){
+        Scope* newScope = left.Linker(input);
+        return right.Linker(newScope);
     }
 
     //TO FIX
@@ -2019,6 +2252,12 @@ int64_t allocationSize(FloridaType input){
 
     std::string Dereference::ToString(std::string inLeft, std::string inRight){
         return left.ToString(inLeft, inRight) + "->" + right.ToString(inLeft, inRight);
+    }
+
+    //TO DO
+    Scope* Dereference::Linker(Scope* input){
+        Scope* newScope = left.Linker(input);
+        return right.Linker(newScope);
     }
 
     //TO FIX
@@ -2067,6 +2306,9 @@ int64_t allocationSize(FloridaType input){
                 body.CodePrint("", "");
                 std::cout << "\";\"";
                 return;
+            case PError::PMissingBar:
+                body.CodePrint("", "");
+                std::cout << "\"|\"";
         }
     }
 
@@ -2088,6 +2330,8 @@ int64_t allocationSize(FloridaType input){
                 return body.ToString("", "") + "\"]\"\n";
             case PError::PMissingSemicolon:
                 return body.ToString("", "") + "\";\"";
+            case PError::PMissingBar:
+                return body.ToString("", "") + "\"|\"";
         }
 
         return "";
@@ -2118,6 +2362,10 @@ int64_t allocationSize(FloridaType input){
         return "";
     }
 
+    Scope* Error::Linker(Scope* input){
+        return nullptr;
+    }
+
     //TO DO
     void Error::FLVMCodeGen(Instructions* inInstructions){
         //Do nothing
@@ -2138,14 +2386,8 @@ int64_t allocationSize(FloridaType input){
         nodeType = input.nodeType;
     }
 
-    //TO DO
     void UNode::CodePrint(std::string inLeft, std::string inRight){
-        if(nodeType != NodeType::NTNull){
-            joker.node->CodePrint(inLeft, inRight);
-            return;
-        }
-        //This is a problem.
-        std::cout << "ERROR: NTNull encountered.";
+        std::cout << ToString(inLeft, inRight);
     }
 
     //TO DO
@@ -2154,7 +2396,16 @@ int64_t allocationSize(FloridaType input){
             return joker.node->ToString(inLeft, inRight);
         }
         //This is a problem.
-        return "ERROR: NTNull encountered.";
+
+        return "[ERROR: NTNullEncountered]";
+    }
+
+    Scope* UNode::Linker(Scope* input){
+        if(joker.node != nullptr){
+            return joker.node->Linker(input);
+        }
+
+        return nullptr;
     }
 
     //TO DO

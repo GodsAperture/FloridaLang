@@ -68,7 +68,7 @@ int main(){
 	std::vector<Token> theList;
 
 	//Generate tokens up until EOF is reached.
-	while(thisToken.getType() != FloridaType::eof) {
+	while(thisToken.getType() != FloridaType::eof){
 		theList.push_back(thisToken);
 		//std::cout << "Lexed token: " << thisToken.name << " type: " << thisToken.getType() << "\n";
 		thisToken = FloridaLexer.next();
