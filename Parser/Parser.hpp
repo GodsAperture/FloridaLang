@@ -117,8 +117,6 @@ public:
     Parentheses* parenthesesArguments();
     //May be repuprosed.
     Brackets* bracketsOR();
-    //May have 0 or more arguments.
-    Brackets* bracketsArguments();
     AbsoluteValue* absoluteValue();
     UNode exponent();
     UNode exponentLeftSubexpression();
@@ -148,7 +146,8 @@ public:
     Function* function();
     Arguments* arguments(bool hasComma);
     FunctionCall* functionArguments();
-    Index* index();
+    Index* indexArguments();
+    Brackets* bracketsArguments();
     //Generate a linked list of initializations.
     Arguments* initializeArguments();
     void functionAppend(Function* input);

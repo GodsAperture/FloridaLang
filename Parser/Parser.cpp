@@ -322,7 +322,7 @@ Error* Parser::MissingRBracket(){
     Error* result = stack->alloc<Error>();
 
     result->type = FloridaType::TError;
-    result->errorType = PError::PMissingLBracket;
+    result->errorType = PError::PMissingRBracket;
     result->row = given[iter - 1].row;
     result->column = given[iter - 1].column;
     result->placeHolder = "\"]\"";
@@ -718,12 +718,11 @@ Parentheses* Parser::parenthesesArguments(){
 
         result->subexpression = arguments(false);
 
-        if(check(")")){
-            return result;
-        } else {
+        if(!check(")")){
             result->MissingRP = MissingRParentheses();
-            return result;
         }
+
+        return result;
     }
 
     return nullptr;
@@ -749,6 +748,7 @@ Brackets* Parser::bracketsArguments(){
     Brackets* result = nullptr;
     if(check("[")){
         result = stack->alloc<Brackets>();
+
         result->subexpression = arguments(false);
 
         if(!check("]")){
@@ -1290,7 +1290,7 @@ UNode Parser::variableVariant(UNode left){
     }
 
     //Check for [...] for v[...].
-    right = bracketsArguments();
+    right = indexArguments();
     if(right != nullptr){
         right.joker.index->name = left;
         return variableVariant(right);
@@ -1457,7 +1457,6 @@ UNode Parser::memberAccess(UNode left){
             return newChain;
         }
 
-        //This is a problem.
         return result;
     }   
 
@@ -1637,7 +1636,7 @@ FunctionCall* Parser::functionArguments(){
 
     if(arguments != nullptr){
         result = stack->alloc<FunctionCall>();
-        //This may be 0 or more arguments.
+        //This may be zero or more arguments.
         result->arguments = arguments;
 
         return result;
@@ -1646,13 +1645,13 @@ FunctionCall* Parser::functionArguments(){
     return nullptr;
 }
 
-Index* Parser::index(){
+Index* Parser::indexArguments(){
     Index* result = nullptr;
     Brackets* arguments = bracketsArguments();
 
-    if(arguments != nullptr){
+    if(check("[")){
         result = stack->alloc<Index>();
-        //This may be 0 or more arguments.
+        //This may be zero or more arguments.
         result->arguments = arguments;
 
         return result;

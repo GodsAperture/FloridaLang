@@ -1213,7 +1213,11 @@ int64_t allocationSize(FloridaType input){
     }
 
     std::string Brackets::ToString(std::string inLeft, std::string inRight){
-        return "[" + subexpression.ToString(inLeft, inRight) + "]";
+        if(MissingRB == nullptr){
+            return "[" + subexpression.ToString(inLeft, inRight) + "]";
+        } else {
+            return "[" + subexpression.ToString(inLeft, inRight) + "\"]\"";
+        }
     }
 
     Scope* Brackets::Linker(Scope* input){
@@ -2273,68 +2277,17 @@ int64_t allocationSize(FloridaType input){
     }
 
     void Error::CodePrint(std::string inLeft, std::string inRight){
-        switch(errorType){
-            case PError::PMissingSubexpression:
-                std::cout << "???";
-                return;
-            case PError::PMissingLParentheses:
-                std::cout << "\"(\"";
-                body.CodePrint("", "");
-                return;
-            case PError::PMissingRParentheses:
-                std::cout << "\"(\"";
-                body.CodePrint("", "");
-                std::cout << "\")\"";
-                return;
-            case PError::PMissingLCurlyBrace:
-                std::cout << "\"{\"";
-                body.CodePrint("", "");
-                return;
-            case PError::PMissingRCurlyBrace:
-                body.CodePrint("", "");
-                std::cout << "\"}\"\n";
-                return;
-            case PError::PMissingLBracket:
-                std::cout << "\"[\"";
-                body.CodePrint("", "");
-                return;
-            case PError::PMissingRBracket:
-                body.CodePrint("", "");
-                std::cout << "\"]\"";
-                return;
-            case PError::PMissingSemicolon:
-                body.CodePrint("", "");
-                std::cout << "\";\"";
-                return;
-            case PError::PMissingBar:
-                body.CodePrint("", "");
-                std::cout << "\"|\"";
-        }
+        std::cout << ToString(inLeft, inRight);
     }
 
     std::string Error::ToString(std::string inLeft, std::string inRight){
         switch(errorType){
             case PError::PMissingSubexpression:
                 return "???";
-            case PError::PMissingLParentheses:
-                return "\"(\"" + body.ToString("", "") + ")";
-            case PError::PMissingRParentheses:
-                return "(" + body.ToString("", "") + "\")\"";
-            case PError::PMissingLCurlyBrace:
-                return "\"{\"" + body.ToString("", "");
-            case PError::PMissingRCurlyBrace:
-                return body.ToString("", "") + "\"}\"";
-            case PError::PMissingLBracket:
-                return "\"[\"" + body.ToString("", "");
-            case PError::PMissingRBracket:
-                return body.ToString("", "") + "\"]\"\n";
-            case PError::PMissingSemicolon:
-                return body.ToString("", "") + "\";\"";
-            case PError::PMissingBar:
-                return body.ToString("", "") + "\"|\"";
+            default:
+                return body.ToString("", "");
         }
 
-        return "";
     }
 
     std::string Error::ErrorPrint(){
@@ -2342,21 +2295,21 @@ int64_t allocationSize(FloridaType input){
             case PError::PMissingSubexpression:
                 return "[R: " + std::to_string(row) + ", C: " + std::to_string(column) + "]\n\tMissing subexpression: " + body.ToString("", "") + "\n";
             case PError::PMissingLParentheses:
-                return "[R: " + std::to_string(row) + ", C: " + std::to_string(column) + "]\n\tMissing left parentheses: " + "\"(\"" + body.ToString("", "") + "\n";
+                return "[R: " + std::to_string(row) + ", C: " + std::to_string(column) + "]\n\tMissing left parentheses: " + body.ToString("", "") + "\n";
             case PError::PMissingRParentheses:
-                return "[R: " + std::to_string(row) + ", C: " + std::to_string(column) + "]\n\tMissing right parentheses: " + "(" + body.ToString("", "")+ "\")\"\n";
+                return "[R: " + std::to_string(row) + ", C: " + std::to_string(column) + "]\n\tMissing right parentheses: " + body.ToString("", "") + "\n";
             case PError::PMissingLCurlyBrace:
-                return "[R: " + std::to_string(row) + ", C: " + std::to_string(column) + "]\n\tMissing left curly brace: " + "\"{\"" + body.ToString("", "") + "\n";
+                return "[R: " + std::to_string(row) + ", C: " + std::to_string(column) + "]\n\tMissing left curly brace: " + body.ToString("", "") + "\n";
             case PError::PMissingRCurlyBrace:
-                return "[R: " + std::to_string(row) + ", C: " + std::to_string(column) + "]\n\tMissing right curly brace: " + body.ToString("", "") + "\"}\"\n";
+                return "[R: " + std::to_string(row) + ", C: " + std::to_string(column) + "]\n\tMissing right curly brace: " + body.ToString("", "") + "\n";
             case PError::PMissingLBracket:
-                return "[R: " + std::to_string(row) + ", C: " + std::to_string(column) + "]\n\tMissing left bracket: " + "\"[\"" + body.ToString("", "") + "\n";
+                return "[R: " + std::to_string(row) + ", C: " + std::to_string(column) + "]\n\tMissing left bracket: " + body.ToString("", "") + "\n";
             case PError::PMissingRBracket:
-                return "[R: " + std::to_string(row) + ", C: " + std::to_string(column) + "]\n\tMissing right bracket: " + body.ToString("", "") + "\"]\"\n";
+                return "[R: " + std::to_string(row) + ", C: " + std::to_string(column) + "]\n\tMissing right bracket: " + body.ToString("", "") + "\n";
             case PError::PMissingSemicolon:
-                return "[R: " + std::to_string(row) + ", C: " + std::to_string(column) + "]\n\tMissing semicolon: " + body.ToString("", "") + "\";\"\n";
+                return "[R: " + std::to_string(row) + ", C: " + std::to_string(column) + "]\n\tMissing semicolon: " + body.ToString("", "") + "\n";
             case PError::PMissingBar:
-                return "[R: " + std::to_string(row) + ", C: " + std::to_string(column) + "]\n\tMissing bar: " + body.ToString("", "") + "\"|\"\n";
+                return "[R: " + std::to_string(row) + ", C: " + std::to_string(column) + "]\n\tMissing bar: " + body.ToString("", "") + "\n";
         }
 
         return "";
@@ -2392,12 +2345,23 @@ int64_t allocationSize(FloridaType input){
 
     //TO DO
     std::string UNode::ToString(std::string inLeft, std::string inRight){
-        if(nodeType != NodeType::NTNull){
-            return joker.node->ToString(inLeft, inRight);
+        switch(nodeType){
+            case NodeType::NTNull:
+                return "[ERROR: NTNullEncountered]";
+            case NodeType::NTNode:
+                return joker.node->ToString(inLeft, inRight);
+            case NodeType::NTBody:
+                return joker.body->ToString(inLeft, inRight);
+            case NodeType::NTChainOfAccess:
+                return joker.chainOfAccess->ToString(inLeft, inRight);
+            case NodeType::NTVariable:
+                return joker.variable->ToString(inLeft, inRight);
+            default:
+                return joker.node->ToString(inLeft, inRight);
         }
         //This is a problem.
 
-        return "[ERROR: NTNullEncountered]";
+        
     }
 
     Scope* UNode::Linker(Scope* input){

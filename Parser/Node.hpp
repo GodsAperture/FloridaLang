@@ -134,6 +134,7 @@ union UUnion{
 
 enum NodeType : int8_t {
     NTNull,
+    NTNode,
     NTBody,
     NTChainOfAccess,
     NTVariable,
