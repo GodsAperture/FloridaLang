@@ -87,11 +87,20 @@ uint64_t Parser::allocationSize(FloridaType input){
 void Parser::parse(){
     ObjectClass* globalClass = stack->alloc<ObjectClass>();
     objectStack.push_back(globalClass);
-    Scope* result = scope();
+    globalClass->code = scope();
     objectStack.pop_back();
     //The entire program is essentially a scope and a class.
-    stack->AST = result;
+    stack->AST = globalClass;
 };
+
+void Parser::link(){
+    ObjectClass* thing = dynamic_cast<ObjectClass*>(stack->AST);
+    if(thing != nullptr){
+        thing->Linker(nullptr);
+    }
+}
+
+
 
 std::string Parser::ToString(){
     return stack->AST->ToString("", "");
@@ -929,8 +938,6 @@ Scope* Parser::scope(){
     newScope->body = body();
     //Return to the outerscope.
     stack->currentScope = stack->currentScope->parent;
-    //Make sure to assign each variable an appropriate size.
-    newScope->byteAssign();
     //Add it to all scopes.
     addScope(newScope);
 
@@ -1649,7 +1656,7 @@ Index* Parser::indexArguments(){
     Index* result = nullptr;
     Brackets* arguments = bracketsArguments();
 
-    if(check("[")){
+    if(arguments != nullptr){
         result = stack->alloc<Index>();
         //This may be zero or more arguments.
         result->arguments = arguments;

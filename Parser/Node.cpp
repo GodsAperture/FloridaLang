@@ -343,6 +343,12 @@ int64_t allocationSize(FloridaType input){
         variableSlotSize += bitmask & (8 - (bitmask & variableSlotSize));
     }
 
+    void Scope::memoryAssign(){
+        if(allInitializations == nullptr){
+            return;
+        }
+    }
+
 
     
     void Scope::CodePrint(std::string inLeft, std::string inRight){
@@ -361,7 +367,12 @@ int64_t allocationSize(FloridaType input){
 
 //TO DO: Link all variables, objects, and functions, then byte assign as needed.
     Scope* Scope::Linker(Scope* input){
-        return body->Linker(this);
+        body->Linker(this);
+        //Ensure every variable is given a spot in memory.
+        memoryAssign();
+        //Ensure every variable is also given a stackBytePosition.
+        byteAssign();
+        return input;
     }
 
     void Scope::FLVMCodeGen(Instructions* inInstructions){
@@ -729,6 +740,38 @@ int64_t allocationSize(FloridaType input){
         //Push to the instructions twice to clarify both are fixed8.
     }
 
+
+
+//TempVariable
+    TempVariable::TempVariable(){
+        nodeType = NodeType::NTTempVariable;
+    }
+
+    void TempVariable::CodePrint(std::string inLeft, std::string inRight){
+        std::cout << ToString(inLeft, inRight);
+    }
+
+    std::string TempVariable::ToString(std::string inLeft, std::string inRight){
+        return "TempVariable: " + thisToken.getName();
+    }
+
+    Scope* TempVariable::Linker(Scope* input){
+        this->CodePrint("", "");
+
+        // //Get the variable pointer in question.
+        // Variable* thePointer = input->getVariable(this->thisToken.name);
+        // //Rewrite `this` to be a UNode instead of TempVariable*.
+        // UNode* result = new (this) UNode();
+        // //Emplace the resulting pointer at the location `this` points to.
+        // result->joker.variable = thePointer;
+        // result->nodeType = NodeType::NTVariable;
+        
+        return input;
+    }
+
+    void TempVariable::FLVMCodeGen(Instructions* inInstructions){
+        //Do nothing, this node should never appear in code generation.
+    }
 
 
 //Variable
@@ -2345,23 +2388,11 @@ int64_t allocationSize(FloridaType input){
 
     //TO DO
     std::string UNode::ToString(std::string inLeft, std::string inRight){
-        switch(nodeType){
-            case NodeType::NTNull:
-                return "[ERROR: NTNullEncountered]";
-            case NodeType::NTNode:
-                return joker.node->ToString(inLeft, inRight);
-            case NodeType::NTBody:
-                return joker.body->ToString(inLeft, inRight);
-            case NodeType::NTChainOfAccess:
-                return joker.chainOfAccess->ToString(inLeft, inRight);
-            case NodeType::NTVariable:
-                return joker.variable->ToString(inLeft, inRight);
-            default:
-                return joker.node->ToString(inLeft, inRight);
+        if(nodeType != NodeType::NTNull){
+            return joker.node->ToString(inLeft, inRight);
         }
         //This is a problem.
-
-        
+        return "[ERROR: NTNull encountered]";
     }
 
     Scope* UNode::Linker(Scope* input){

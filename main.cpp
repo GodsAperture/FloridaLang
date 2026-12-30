@@ -77,6 +77,7 @@ int main(){
 	//Parse over the list and make sure that the expression is acceptable.
 	Parser FloridaParser = Parser(theList, 10000);
  	FloridaParser.parse();
+	FloridaParser.link();
 
 	//Hope and pray to God there are no errors, and if there are
 	//you had better clean them up.

@@ -59,6 +59,8 @@ public:
 
     //Parse the tokens to generate a program.
     void parse();
+    //Link the variables and classes together.
+    void link();
     //Generate the code.
     void FLVMCodeGen();
     //Print out the tree for debugging purposes.

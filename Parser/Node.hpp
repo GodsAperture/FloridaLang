@@ -21,6 +21,7 @@ class StackAllocator;
 class Node;
 class Body;
 class ChainOfAccess;
+class TempVariable;
 class Variable;
 class Pointer;
 class ThisKeyword;
@@ -77,6 +78,7 @@ union UUnion{
     Node* node;
     Body* body;
     ChainOfAccess* chainOfAccess;
+    TempVariable* tempVariable;
     Variable* variable;
     Pointer* pointer;
     ThisKeyword* thisKeyword;
@@ -137,6 +139,7 @@ enum NodeType : int8_t {
     NTNode,
     NTBody,
     NTChainOfAccess,
+    NTTempVariable,
     NTVariable,
     NTPointer,
     NTThisKeyword,
@@ -270,6 +273,18 @@ public:
     void FLVMCodeGen(Instructions* inInstructions) override;
 };
 
+//This exists only so the linker can connect variables appropriately.
+class TempVariable : public Node{
+public:
+    Token thisToken;
+
+    TempVariable();
+    void CodePrint(std::string inLeft, std::string inRight) override;
+    std::string ToString(std::string inLeft, std::string inRight) override;
+    Scope* Linker(Scope* input) override;
+    void FLVMCodeGen(Instructions* inInstructions) override;
+};
+
 class Variable : public Node{
 public:
     Token thisToken;//There exists a default Token() constructor.
@@ -356,6 +371,9 @@ class Scope : public Node{
         //Assigns each variable a byte value that will be used to
         //determine where in the stack or heap a packed variable is.
         void byteAssign();
+        //Sorts each variable in memory based on size from largest
+        //in lower memory addresses to smallest in higher memory addresses.
+        void memoryAssign();
         //Checks if a variable is accessible in the current scope.
         bool hasVariable(std::string_view input);
         //Checks if an object is accessible in the current scope.
